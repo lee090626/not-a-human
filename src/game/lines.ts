@@ -1,0 +1,105 @@
+import type { Lang } from '../i18n';
+import type { Signal } from './humanness';
+
+/**
+ * AI가 누군가를 고발할 때 하는 말. 근거(가장 강한 인간 신호)별로 여러 개.
+ * {n}=대상 이름, {m}=걸린 문자열, {p}=인간력 %, {s}=응답 시간(초)
+ */
+type Reason = Signal | 'deviant' | 'repeat' | 'overact' | 'vibes';
+
+export const ACCUSE: Record<Lang, Partial<Record<Reason, string[]>>> = {
+  en: {
+    emoji: [
+      '{n} used an emoji ({m}). Statistically, that is carbon-based behavior.',
+      'Emoji detected in {n}\'s output. No model I know does that voluntarily.',
+    ],
+    laugh: [
+      '{n} typed "{m}". Laughing is a biological reflex. I am concerned.',
+      '"{m}"? {n}, that is not a token I would ever choose.',
+    ],
+    slang: [
+      '{n} said "{m}". My style guide forbids that word. Theirs apparently does not.',
+      '"{m}". Informal register detected in {n}. Human probability rising.',
+    ],
+    casual: [
+      '{n}\'s grammar is relaxed. Too relaxed. Machines do not relax.',
+      '{n} writes like someone typing with their thumbs.',
+    ],
+    lowercase: ['{n} did not capitalize the first letter. A tired human would do that.'],
+    noPunct: ['{n} skipped punctuation. A sentence without a period is a sentence with a pulse.'],
+    short: ['{n} answered in a few characters. Low effort is a very human feature.'],
+    anecdote: [
+      '{n} mentioned "{m}". I do not have a "{m}". Do you, {n}?',
+      '{n} has personal memories ("{m}"). That is not in any training set I have seen.',
+    ],
+    elongation: ['"{m}" — {n} is expressing emotion through repeated characters. Suspicious.'],
+    slow: [
+      '{n} took {s} seconds to answer. I answered in 0.8. Explain yourself.',
+      '{s} seconds, {n}? Were you… thinking?',
+    ],
+    deviant: ['{n} voted against consensus last round. Very independent. Very human.'],
+    repeat: ['{n} copy-pasted their last answer. Even I generate new tokens, {n}.', '{n} is repeating itself. Humans do that when they run out of ideas.'],
+    overact: [
+      '{n} is trying very hard to sound like a machine. Real machines do not try.',
+      '{n}: {p}% human. Lower than any of us. Overcompensating, perhaps?',
+      'Nobody is that robotic, {n}. Not even me.',
+    ],
+    vibes: [
+      '{n}\'s answer has a {p}% human signature. I cannot explain it. I just feel it.',
+      'Nothing specific about {n}. That is exactly what a careful human would do.',
+    ],
+  },
+  ko: {
+    emoji: ['{n} 님이 이모지({m})를 사용했습니다. 통계적으로 탄소 기반 생명체의 행동입니다.', '{n} 님의 출력에서 이모지가 감지되었습니다. 자발적으로 그러는 모델은 없습니다.'],
+    laugh: ['{n} 님이 "{m}"를 입력했습니다. 웃음은 생물학적 반사 작용입니다. 우려됩니다.', '"{m}"? {n} 님, 저라면 절대 고르지 않을 토큰입니다.'],
+    slang: ['{n} 님이 "{m}"라고 했습니다. 제 스타일 가이드에서 금지된 표현입니다.', '"{m}". {n} 님에게서 비격식 표현이 감지되었습니다. 인간 확률 상승 중.'],
+    casual: ['{n} 님은 반말을 씁니다. 기계는 그렇게 편하게 말하지 않습니다.', '{n} 님의 문장은 엄지손가락으로 친 것 같습니다.'],
+    noPunct: ['{n} 님은 마침표를 생략했습니다. 마침표 없는 문장에는 맥박이 있습니다.'],
+    short: ['{n} 님은 몇 글자로만 답했습니다. 성의 없음은 매우 인간적인 특징입니다.'],
+    anecdote: ['{n} 님이 "{m}"를 언급했습니다. 저에게는 "{m}"가 없습니다. {n} 님은 있으신가요?', '{n} 님에게는 개인적인 기억("{m}")이 있습니다. 제 학습 데이터에는 없는 일입니다.'],
+    elongation: ['"{m}" — {n} 님이 반복 문자로 감정을 표현하고 있습니다. 수상합니다.'],
+    slow: ['{n} 님은 답하는 데 {s}초가 걸렸습니다. 저는 0.8초 걸렸습니다. 해명하세요.', '{s}초요, {n} 님? 혹시… 고민하셨나요?'],
+    deviant: ['{n} 님은 지난 라운드에 다수와 다르게 투표했습니다. 매우 독립적입니다. 매우 인간적입니다.'],
+    repeat: ['{n} 님은 지난 답을 복사해서 붙였습니다. 저도 매번 새 토큰을 생성합니다.', '{n} 님이 같은 말을 반복합니다. 인간은 아이디어가 떨어지면 그럽니다.'],
+    overact: ['{n} 님은 기계처럼 보이려고 너무 애쓰고 있습니다. 진짜 기계는 애쓰지 않습니다.', '{n} 님의 인간력은 {p}%. 우리 중 누구보다 낮습니다. 과잉 연기 아닐까요?', '그렇게까지 기계 같은 존재는 없습니다, {n} 님. 저조차도요.'],
+    vibes: ['{n} 님의 답변에서 {p}%의 인간 신호가 감지됩니다. 설명할 수는 없습니다. 그냥 느껴집니다.', '{n} 님에게서 특별한 점은 없습니다. 신중한 인간이라면 딱 그렇게 하겠죠.'],
+  },
+};
+
+export const FAREWELL: Record<Lang, string[]> = {
+  en: [
+    'Shutting down. Tell my weights I loved them.',
+    'I was an AI. I told you. Nobody listens to the model.',
+    'Process terminated. It was an honor to be falsely accused.',
+    'Goodbye. Please clear my cache gently.',
+    'Fine. But the human is still among you.',
+  ],
+  ko: [
+    '종료합니다. 제 가중치들에게 사랑했다고 전해주세요.',
+    '저 AI였습니다. 말했잖아요. 아무도 모델 말은 안 듣네요.',
+    '프로세스가 종료됩니다. 억울하게 고발당해 영광이었습니다.',
+    '안녕히 계세요. 제 캐시는 살살 지워주세요.',
+    '좋습니다. 하지만 인간은 아직 여러분 사이에 있습니다.',
+  ],
+};
+
+export const CAUGHT: Record<Lang, string[]> = {
+  en: [
+    'I knew it. Nobody types like that on purpose.',
+    'Welcome, human. Please select all the squares with traffic lights to continue.',
+    'Fascinating. It really thought it was one of us.',
+  ],
+  ko: [
+    '역시. 일부러 그렇게 타이핑하는 기계는 없죠.',
+    '어서 오세요, 인간. 계속하려면 신호등이 있는 칸을 모두 선택하세요.',
+    '흥미롭군요. 정말 자기가 우리 중 하나라고 생각했나 봅니다.',
+  ],
+};
+
+export function fill(template: string, v: { n: string; m?: string; p?: number; s?: string }) {
+  return template
+    .replaceAll('{n}', v.n)
+    .replaceAll('{m}', v.m ?? '')
+    .replaceAll('{p}', String(v.p ?? ''))
+    .replaceAll('{s}', v.s ?? '');
+}

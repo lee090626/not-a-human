@@ -1,0 +1,225 @@
+import { useSyncExternalStore } from 'react';
+import {
+  accuse,
+  alive,
+  ANSWER_SECONDS,
+  newGame,
+  outcome,
+  resolveRound,
+  scoreAnswer,
+  scriptedAnswer,
+  type Accusation,
+  type Answer,
+  type Game,
+  type PlayerId,
+} from './game/engine';
+import { llmAnswer } from './game/llmAnswer';
+import { shuffle, type Rng } from './game/rng';
+import { seededRng } from './game/rng';
+import { detectLang, type Lang } from './i18n';
+import { hasWebGPU, loadWebLlm, type LlmClient } from './llm/client';
+
+export const MODEL_ID = 'Qwen3-1.7B-q4f16_1-MLC';
+
+/**
+ * 한 라운드의 진행 단계. 화면은 이 값만 보고 그린다.
+ * answering → revealing → accusing → voting → result → (다음 라운드 answering | over)
+ */
+export type Phase =
+  | { kind: 'answering'; startedAt: number; deadline: number }
+  | { kind: 'revealing'; shown: number }
+  | { kind: 'accusing'; shown: number }
+  | { kind: 'voting' }
+  | { kind: 'result' }
+  | { kind: 'over' };
+
+export type ModelStatus =
+  | { state: 'off' }
+  | { state: 'loading'; progress: number }
+  | { state: 'ready' }
+  | { state: 'failed'; message: string };
+
+export interface AppState {
+  lang: Lang;
+  screen: 'landing' | 'game';
+  game: Game | null;
+  phase: Phase | null;
+  draft: string;
+  /** 이번 라운드 답변. 공개 순서대로 섞여 있다. */
+  answers: Answer[];
+  /** 답을 끝낸 AI(입력 중 표시용) */
+  aiDone: PlayerId[];
+  accusations: Accusation[];
+  myVote: PlayerId | null;
+  model: ModelStatus;
+}
+
+let state: AppState = {
+  lang: detectLang(),
+  screen: 'landing',
+  game: null,
+  phase: null,
+  draft: '',
+  answers: [],
+  aiDone: [],
+  accusations: [],
+  myVote: null,
+  model: { state: 'off' },
+};
+
+const listeners = new Set<() => void>();
+function patch(p: Partial<AppState>) {
+  state = { ...state, ...p };
+  listeners.forEach((l) => l());
+}
+export const getState = () => state;
+export function useApp(): AppState {
+  return useSyncExternalStore(
+    (l) => (listeners.add(l), () => listeners.delete(l)),
+    () => state,
+  );
+}
+
+export function setLang(lang: Lang) {
+  localStorage.setItem('lang', lang);
+  patch({ lang });
+}
+
+// ── 모델: 게임과 따로 로드되고, 준비되면 다음 답변부터 쓰인다 ──
+
+let llm: LlmClient | null = null;
+let loading: Promise<void> | null = null;
+
+export const canUseLlm = hasWebGPU;
+
+export function enableLlm() {
+  if (loading || !canUseLlm()) return;
+  patch({ model: { state: 'loading', progress: 0 } });
+  loading = loadWebLlm(MODEL_ID, (r) => patch({ model: { state: 'loading', progress: r.progress } }))
+    .then((client) => {
+      llm = client;
+      patch({ model: { state: 'ready' } });
+    })
+    .catch((err) => {
+      loading = null;
+      console.error(err);
+      patch({ model: { state: 'failed', message: err instanceof Error ? err.message : String(err) } });
+    });
+}
+
+// ── 게임 진행 ──
+
+let rng: Rng = seededRng(1);
+let run = 0; // 새 게임을 시작하면 이전 게임의 비동기 작업이 상태를 건드리지 않게 한다
+let runCtrl = new AbortController(); // 나가거나 새 게임을 시작하면 진행 중인 LLM 생성을 취소한다
+let timer: ReturnType<typeof setTimeout> | null = null;
+let aiAnswers: Promise<Answer[]> | null = null;
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const clearTimer = () => timer && (clearTimeout(timer), (timer = null));
+
+function newRun() {
+  run++;
+  runCtrl.abort();
+  runCtrl = new AbortController();
+}
+
+export function startGame() {
+  newRun();
+  clearTimer();
+  rng = seededRng(Math.floor(Math.random() * 2 ** 31));
+  const game = newGame(rng, state.lang);
+  patch({ screen: 'game', game, accusations: [], myVote: null });
+  beginRound();
+}
+
+export function quit() {
+  newRun();
+  clearTimer();
+  patch({ screen: 'landing', game: null, phase: null });
+}
+
+function beginRound() {
+  const g = state.game!;
+  const id = run;
+  const startedAt = Date.now();
+  const deadline = startedAt + ANSWER_SECONDS * 1000;
+  patch({ phase: { kind: 'answering', startedAt, deadline }, draft: '', answers: [], aiDone: [], accusations: [], myVote: null });
+  aiAnswers = collectAiAnswers(g, id);
+  clearTimer();
+  timer = setTimeout(() => id === run && submitAnswer(), deadline - startedAt);
+}
+
+/** AI 답변을 모은다. LLM이 있으면 쓰고, 없거나 실패하면 대본으로. 사람이 타이핑하는 동안 뒤에서 돈다. */
+async function collectAiAnswers(g: Game, id: number): Promise<Answer[]> {
+  const out: Answer[] = [];
+  for (const p of shuffle(alive(g).filter((p) => !p.isHuman), rng)) {
+    const scripted = scriptedAnswer(g, p.id, rng);
+    let text = scripted.text;
+    if (llm) {
+      try {
+        text = await llmAnswer(llm, g, p.id, runCtrl.signal);
+      } catch (err) {
+        console.warn(`${p.name}: LLM 실패, 대본 사용`, err);
+      }
+    } else {
+      await sleep(scripted.ms); // 입력 중 표시가 자연스럽게 하나씩 끝나도록
+    }
+    if (id !== run) return out;
+    out.push(scoreAnswer(g, p.id, text, scripted.ms));
+    patch({ aiDone: [...state.aiDone, p.id] });
+  }
+  return out;
+}
+
+export function setDraft(draft: string) {
+  patch({ draft });
+}
+
+export async function submitAnswer() {
+  const phase = state.phase;
+  if (phase?.kind !== 'answering') return;
+  clearTimer();
+  const id = run;
+  const g = state.game!;
+  const ms = Math.min(Date.now() - phase.startedAt, ANSWER_SECONDS * 1000);
+  const mine = scoreAnswer(g, g.humanId, state.draft.trim(), ms);
+  patch({ phase: { kind: 'revealing', shown: 0 } });
+
+  const ais = await aiAnswers!;
+  if (id !== run) return;
+  const answers = shuffle([mine, ...ais], rng);
+  patch({ answers });
+  for (let i = 1; i <= answers.length; i++) {
+    await sleep(i === 1 ? 300 : 650);
+    if (id !== run) return;
+    patch({ phase: { kind: 'revealing', shown: i } });
+  }
+
+  await sleep(900);
+  if (id !== run) return;
+  const accusations = accuse(g, answers, rng);
+  patch({ accusations, phase: { kind: 'accusing', shown: 0 } });
+  for (let i = 1; i <= accusations.length; i++) {
+    await sleep(i === 1 ? 400 : 1400);
+    if (id !== run) return;
+    patch({ phase: { kind: 'accusing', shown: i } });
+  }
+  await sleep(700);
+  if (id !== run) return;
+  patch({ phase: { kind: 'voting' } });
+}
+
+export function vote(target: PlayerId) {
+  if (state.phase?.kind !== 'voting') return;
+  const g = state.game!;
+  const votes = [...state.accusations.map((a) => ({ voter: a.accuser, target: a.target })), { voter: g.humanId, target }];
+  const next = resolveRound(g, state.answers, state.accusations, votes);
+  patch({ game: next, myVote: target, phase: { kind: 'result' } });
+}
+
+export function continueGame() {
+  if (state.phase?.kind !== 'result') return;
+  if (outcome(state.game!) === 'playing') beginRound();
+  else patch({ phase: { kind: 'over' } });
+}

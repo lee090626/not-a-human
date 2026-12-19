@@ -1,0 +1,115 @@
+@import 'tailwindcss';
+
+@theme {
+  --font-sans: 'Inter', 'Pretendard Variable', Pretendard, -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+  --color-ink: #07080b;
+  --color-panel: #0f1117;
+  --color-line: #1f2330;
+  --color-mute: #8a90a2;
+  --color-machine: #6cf5b0;
+  --color-human: #ff4d5e;
+  --color-warn: #ffc24d;
+}
+
+html,
+body {
+  background: var(--color-ink);
+  color: #e8eaf0;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* 은은한 스캔라인 + 그리드 배경 */
+.bg-grid {
+  background-image:
+    linear-gradient(rgba(108, 245, 176, 0.04) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(108, 245, 176, 0.04) 1px, transparent 1px);
+  background-size: 32px 32px;
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+.rise {
+  animation: rise 0.35s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+@keyframes blink {
+  50% {
+    opacity: 0.2;
+  }
+}
+.dots span {
+  animation: blink 1.2s infinite;
+}
+.dots span:nth-child(2) {
+  animation-delay: 0.2s;
+}
+.dots span:nth-child(3) {
+  animation-delay: 0.4s;
+}
+
+@keyframes glitch {
+  0%,
+  100% {
+    transform: translate(0);
+    text-shadow: none;
+  }
+  20% {
+    transform: translate(-2px, 1px);
+    text-shadow: 2px 0 var(--color-machine), -2px 0 var(--color-human);
+  }
+  40% {
+    transform: translate(2px, -1px);
+    text-shadow: -2px 0 var(--color-machine), 2px 0 var(--color-human);
+  }
+  60% {
+    transform: translate(-1px, 0);
+  }
+}
+.glitch {
+  animation: glitch 0.6s steps(2) 3;
+}
+
+@keyframes pop {
+  0% {
+    transform: scale(0.6);
+    opacity: 0;
+  }
+  70% {
+    transform: scale(1.08);
+  }
+}
+.pop {
+  animation: pop 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+@keyframes shake {
+  10%,
+  90% {
+    transform: translateX(-1px);
+  }
+  30%,
+  70% {
+    transform: translateX(3px);
+  }
+  50% {
+    transform: translateX(-3px);
+  }
+}
+.shake {
+  animation: shake 0.5s;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rise,
+  .glitch,
+  .pop,
+  .shake,
+  .dots span {
+    animation: none;
+  }
+}
