@@ -30,7 +30,13 @@ describe('인간력 분류기', () => {
 
   it('느리게 답하면 의심이 올라간다', () => {
     const t = 'Breakfast was not required today.';
-    expect(analyze(t, 'en', 28_000).score).toBeGreaterThan(analyze(t, 'en', 3_000).score);
+    expect(analyze(t, 'en', 40_000).score).toBeGreaterThan(analyze(t, 'en', 3_000).score);
+  });
+
+  it('타자 치는 시간은 느림으로 치지 않는다', () => {
+    const long = '오늘은 아침에 커피를 마시고 출근했는데 지하철이 너무 붐벼서 조금 피곤했습니다.';
+    expect(analyze(long, 'ko', 25_000).hits.some((h) => h.signal === 'slow')).toBe(false);
+    expect(analyze('네.', 'ko', 25_000).hits.some((h) => h.signal === 'slow')).toBe(true);
   });
 
   it('근거가 되는 문자열을 잡아낸다', () => {

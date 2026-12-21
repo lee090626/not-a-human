@@ -11,7 +11,7 @@ import { pick, shuffle, type Rng } from './rng';
 
 export const ROUNDS = 3;
 export const PLAYERS = 6;
-export const ANSWER_SECONDS = 30;
+export const ANSWER_SECONDS = 45;
 /** 라운드가 지날수록 AI의 판단이 날카로워진다(무작위성이 줄어든다). */
 const NOISE_BY_ROUND = [18, 12, 7];
 /** 지난 라운드에 다수와 다르게 투표한 참가자에게 붙는 의심. */

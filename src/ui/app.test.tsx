@@ -1,3 +1,4 @@
+import { ANSWER_SECONDS } from '../game/engine';
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -55,7 +56,7 @@ describe('화면 흐름', () => {
     fireEvent.click(screen.getByText("I'm not a human").closest('button')!);
     await advance(700);
     screen.getByRole('textbox');
-    await advance(30_500);
+    await advance(ANSWER_SECONDS * 1000 + 500);
     expect(getState().phase?.kind).not.toBe('answering');
     const mine = () => getState().answers.find((a) => a.playerId === getState().game!.humanId);
     for (let i = 0; i < 20 && !mine(); i++) await advance(1000);
