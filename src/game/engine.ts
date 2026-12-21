@@ -1,6 +1,6 @@
 import type { Lang } from '../i18n';
 import { analyze, strongestTell, type Humanness } from './humanness';
-import { ACCUSE, fill } from './lines';
+import { ACCUSE, fill, PILE_ON, WITHDRAW } from './lines';
 import { QUESTIONS, type Question } from './questions';
 import { pick, shuffle, type Rng } from './rng';
 
@@ -12,6 +12,8 @@ import { pick, shuffle, type Rng } from './rng';
 export const ROUNDS = 3;
 export const PLAYERS = 6;
 export const ANSWER_SECONDS = 45;
+/** 고발당했을 때 한 줄로 해명할 시간 */
+export const DEFENSE_SECONDS = 25;
 /** 라운드가 지날수록 AI의 판단이 날카로워진다(무작위성이 줄어든다). */
 const NOISE_BY_ROUND = [18, 12, 7];
 /** 지난 라운드에 다수와 다르게 투표한 참가자에게 붙는 의심. */
@@ -199,4 +201,47 @@ export function summarize(g: Game): Summary {
   const mostHuman = [...mine].sort((a, b) => b.humanness.score - a.humanness.score)[0] ?? null;
   const caught = outcome(g) === 'caught';
   return { roundsSurvived: caught ? g.rounds.length - 1 : g.rounds.length, avgHumanness: avg, mostHuman };
+}
+
+/**
+ * 사람이 고발당했을 때 한 줄 변론을 듣고 AI들이 다시 생각한다.
+ * 기계처럼 침착한 변론이면 사람을 지목했던 AI 일부가 철회하고, 인간 티가 나면 오히려 표가 몰린다.
+ * 바뀐 고발만 changed로 따로 돌려줘 화면에 보여준다.
+ */
+export function reconsider(
+  g: Game,
+  answers: Answer[],
+  accusations: Accusation[],
+  defense: string,
+  rng: Rng,
+): { revised: Accusation[]; changed: Accusation[]; score: number } {
+  const human = g.players[g.humanId];
+  const text = defense.trim();
+  let score = text ? analyze(text, g.lang).score : 99;
+  const mine = answers.find((a) => a.playerId === g.humanId);
+  if (text && mine && text === mine.text.trim()) score = Math.min(99, score + 15); // 같은 말 반복
+  const pWithdraw = Math.max(0, Math.min(0.75, (40 - score) / 40));
+  const pPile = Math.max(0, Math.min(0.8, (score - 45) / 55));
+  const living = alive(g);
+  const changed: Accusation[] = [];
+  const revised = accusations.map((a) => {
+    if (a.target === g.humanId) {
+      if (rng() >= pWithdraw) return a;
+      let best: { id: PlayerId; s: number } | null = null;
+      for (const p of living) {
+        if (p.id === a.accuser || p.isHuman) continue;
+        const s = suspicion(g, answers, p.id) + rng() * 10;
+        if (!best || s > best.s) best = { id: p.id, s };
+      }
+      if (!best) return a;
+      const next = { ...a, target: best.id, line: fill(pick(WITHDRAW[g.lang], rng), { n: human.name, m: g.players[best.id].name }), byLlm: false };
+      changed.push(next);
+      return next;
+    }
+    if (rng() >= pPile) return a;
+    const next = { ...a, target: g.humanId, line: fill(pick(PILE_ON[g.lang], rng), { n: human.name }), byLlm: false };
+    changed.push(next);
+    return next;
+  });
+  return { revised, changed, score };
 }

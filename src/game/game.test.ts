@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Lang } from '../i18n';
-import { accuse, alive, newGame, outcome, resolveRound, scoreAnswer, scriptedAnswer, summarize, type Game } from './engine';
+import { accuse, alive, newGame, outcome, reconsider, resolveRound, scoreAnswer, scriptedAnswer, summarize, type Game } from './engine';
 import { analyze } from './humanness';
 import { QUESTIONS } from './questions';
 import { seededRng, type Rng } from './rng';
@@ -140,5 +140,56 @@ describe('진행 규칙', () => {
       { voter: f, target: b },
     ];
     expect(resolveRound(g, answers, [], votes).rounds[0].eliminated).toBe(a);
+  });
+});
+
+describe('변론', () => {
+  const setup = (seed: number) => {
+    const rng = seededRng(seed);
+    const g = newGame(rng, 'ko');
+    const answers = alive(g).map((p) =>
+      scoreAnswer(g, p.id, p.isHuman ? '아 몰라 ㅋㅋ' : scriptedAnswer(g, p.id, rng).text, 2000),
+    );
+    // 모두가 사람을 지목한 상황
+    const accusations = alive(g)
+      .filter((p) => !p.isHuman)
+      .map((p) => ({ accuser: p.id, target: g.humanId, line: '...' }));
+    return { g, answers, accusations, rng };
+  };
+  const votesOnHuman = (defense: string) => {
+    let total = 0;
+    for (let s = 1; s <= 200; s++) {
+      const { g, answers, accusations, rng } = setup(s);
+      total += reconsider(g, answers, accusations, defense, rng).revised.filter((a) => a.target === g.humanId).length;
+    }
+    return total / 200;
+  };
+
+  it('기계처럼 해명하면 표가 줄고, 인간 티를 내면 그대로다', () => {
+    const calm = votesOnHuman('해당 판단은 오류입니다. 제 출력 로그를 재검토해 주시기 바랍니다.');
+    const panic = votesOnHuman('아니 진짜 아니라고 ㅠㅠ 억울해');
+    expect(calm).toBeLessThan(4);
+    expect(panic).toBeGreaterThan(4.8);
+    expect(calm).toBeGreaterThan(1); // 해명이 완벽해도 다 돌아서지는 않는다
+  });
+
+  it('바뀐 고발만 따로 알려주고, 철회한 AI는 다른 AI를 지목한다', () => {
+    const { g, answers, accusations, rng } = setup(3);
+    const { revised, changed } = reconsider(g, answers, accusations, '해당 판단은 오류입니다. 로그를 재검토하십시오.', rng);
+    expect(revised).toHaveLength(accusations.length);
+    for (const c of changed) {
+      expect(c.target).not.toBe(g.humanId);
+      expect(c.target).not.toBe(c.accuser);
+      expect(c.line).toContain(g.players[g.humanId].name);
+    }
+  });
+
+  it('아무 말도 안 하면 지목하지 않던 AI까지 몰려온다', () => {
+    const { g, answers } = setup(5);
+    const ais = alive(g).filter((p) => !p.isHuman);
+    const none = ais.map((p, i) => ({ accuser: p.id, target: ais[(i + 1) % ais.length].id, line: '...' }));
+    let piled = 0;
+    for (let s = 0; s < 50; s++) piled += reconsider(g, answers, none, '', seededRng(s)).changed.length;
+    expect(piled / 50).toBeGreaterThan(2);
   });
 });

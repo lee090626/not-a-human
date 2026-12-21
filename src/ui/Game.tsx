@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { alive, ANSWER_SECONDS, currentQuestion, outcome, ROUNDS, type Answer, type Game as GameT, type PlayerId } from '../game/engine';
+import { alive, ANSWER_SECONDS, DEFENSE_SECONDS, currentQuestion, outcome, ROUNDS, type Answer, type Game as GameT, type PlayerId } from '../game/engine';
 import { analyze } from '../game/humanness';
 import { CAUGHT, FAREWELL } from '../game/lines';
 import { STRINGS, type Strings } from '../i18n';
-import { canUseLlm, continueGame, enableLlm, quit, setDraft, submitAnswer, useApp, vote, type AppState } from '../session';
+import { canUseLlm, continueGame, enableLlm, quit, setDraft, submitAnswer, submitDefense, useApp, vote, type AppState } from '../session';
 import { Avatar, Dots, MeterBar, SignalChips, meterColor } from './common';
 import { Over } from './Over';
 
@@ -33,10 +33,35 @@ export function Game() {
 
         <div className={`flex-1 py-4 ${phase.kind === 'voting' ? 'pb-28' : ''}`}>
           {phase.kind === 'answering' ? <Roster app={app} t={t} /> : <Answers app={app} t={t} />}
-          {(phase.kind === 'accusing' || phase.kind === 'voting' || phase.kind === 'result') && <Accusations app={app} t={t} />}
+          {phase.kind !== 'answering' && phase.kind !== 'revealing' && <Accusations app={app} t={t} />}
         </div>
 
-        {phase.kind === 'answering' && <AnswerBox app={app} t={t} />}
+        {phase.kind === 'answering' && (
+          <InputBox
+            key="answer"
+            app={app}
+            t={t}
+            deadline={phase.deadline}
+            total={ANSWER_SECONDS}
+            placeholder={t.answerPlaceholder}
+            send={t.send}
+            onSubmit={submitAnswer}
+          />
+        )}
+        {phase.kind === 'defense' && (
+          <InputBox
+            key="defense"
+            app={app}
+            t={t}
+            deadline={phase.deadline}
+            total={DEFENSE_SECONDS}
+            title={t.defenseTitle(app.accusations.filter((a) => a.target === g.humanId).length)}
+            placeholder={t.defensePlaceholder}
+            send={t.defend}
+            onSubmit={submitDefense}
+            allowEmpty
+          />
+        )}
         {phase.kind === 'revealing' && phase.shown === 0 && (
           <div className="sticky bottom-0 py-4 text-center font-mono text-sm text-mute">
             {t.waitingOthers} <Dots />
@@ -119,21 +144,42 @@ function Roster({ app, t }: { app: AppState; t: Strings }) {
   );
 }
 
-function AnswerBox({ app, t }: { app: AppState; t: Strings }) {
-  const phase = app.phase as Extract<AppState['phase'], { kind: 'answering' }>;
+function InputBox({
+  app,
+  t,
+  deadline,
+  total,
+  title,
+  placeholder,
+  send,
+  onSubmit,
+  allowEmpty,
+}: {
+  app: AppState;
+  t: Strings;
+  deadline: number;
+  total: number;
+  title?: string;
+  placeholder: string;
+  send: string;
+  onSubmit: () => void;
+  allowEmpty?: boolean;
+}) {
   const [now, setNow] = useState(Date.now());
   useEffect(() => {
     const id = setInterval(() => setNow(Date.now()), 100);
     return () => clearInterval(id);
   }, []);
-  const left = Math.max(0, phase.deadline - now);
-  const frac = left / (ANSWER_SECONDS * 1000);
+  const left = Math.max(0, deadline - now);
+  const frac = left / (total * 1000);
+  const canSend = allowEmpty || !!app.draft.trim();
   const live = useMemo(() => (app.draft.trim() ? analyze(app.draft, app.lang) : null), [app.draft, app.lang]);
   const ref = useRef<HTMLTextAreaElement>(null);
   useEffect(() => ref.current?.focus(), []);
 
   return (
     <div className="sticky bottom-0 -mx-4 border-t border-line bg-ink/90 px-4 pb-4 pt-3 backdrop-blur">
+      {title && <div className="shake mb-2 font-semibold text-human">⚖ {title}</div>}
       <div className="mb-2 h-1 overflow-hidden rounded-full bg-line">
         <div className="h-full" style={{ width: `${frac * 100}%`, background: frac < 0.3 ? 'var(--color-human)' : 'var(--color-mute)' }} />
       </div>
@@ -151,23 +197,23 @@ function AnswerBox({ app, t }: { app: AppState; t: Strings }) {
           rows={2}
           maxLength={160}
           value={app.draft}
-          placeholder={t.answerPlaceholder}
+          placeholder={placeholder}
           onChange={(e) => setDraft(e.target.value)}
           onKeyDown={(e) => {
             // 한글 조합 중 Enter는 무시한다(Safari는 keyCode 229로만 알려준다).
             if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing && e.keyCode !== 229) {
               e.preventDefault();
-              if (app.draft.trim()) submitAnswer();
+              if (canSend) onSubmit();
             }
           }}
           className="flex-1 resize-none rounded-xl border border-line bg-panel px-4 py-3 outline-none transition focus:border-machine/60"
         />
         <button
-          onClick={submitAnswer}
-          disabled={!app.draft.trim()}
+          onClick={onSubmit}
+          disabled={!canSend}
           className="rounded-xl bg-machine px-5 font-bold text-ink transition hover:brightness-110 disabled:opacity-30"
         >
-          {t.send}
+          {send}
         </button>
       </div>
       <div className="mt-1 text-right font-mono text-xs tabular-nums text-mute">{(left / 1000).toFixed(1)}{t.seconds}</div>
@@ -182,7 +228,8 @@ function Answers({ app, t }: { app: AppState; t: Strings }) {
   const voting = phase.kind === 'voting';
   // 고발은 한 줄씩 공개되므로, 지금까지 보여준 고발만 센다.
   const accShown = phase.kind === 'accusing' ? phase.shown : app.accusations.length;
-  const accusedCount = (id: PlayerId) => app.accusations.slice(0, accShown).filter((a) => a.target === id).length;
+  const list = voting || phase.kind === 'result' ? app.finalAccusations : app.accusations.slice(0, accShown);
+  const accusedCount = (id: PlayerId) => list.filter((a) => a.target === id).length;
   const follow = useFollow(phase.kind === 'revealing' ? shown : 0);
 
   return (
@@ -193,7 +240,7 @@ function Answers({ app, t }: { app: AppState; t: Strings }) {
           a={a}
           g={g}
           t={t}
-          accused={phase.kind === 'accusing' || voting ? accusedCount(a.playerId) : 0}
+          accused={phase.kind === 'revealing' ? 0 : accusedCount(a.playerId)}
           onVote={voting && a.playerId !== g.humanId ? () => vote(a.playerId) : undefined}
           myVote={app.myVote === a.playerId}
         />
@@ -276,6 +323,7 @@ function Accusations({ app, t }: { app: AppState; t: Strings }) {
             </div>
           </div>
         ))}
+        {app.defense !== null && <Defense app={app} t={t} />}
         {judging !== undefined && (
           <div className="flex items-center gap-2.5 px-3 py-2 font-mono text-xs text-mute">
             <Avatar p={g.players[judging]} size={20} />
@@ -284,6 +332,42 @@ function Accusations({ app, t }: { app: AppState; t: Strings }) {
         )}
       </div>
     </section>
+  );
+}
+
+function Defense({ app, t }: { app: AppState; t: Strings }) {
+  const g = app.game!;
+  const phase = app.phase!;
+  const shown = phase.kind === 'reconsidering' ? phase.shown : app.reactions.length;
+  const done = phase.kind !== 'reconsidering';
+  return (
+    <div className="rise space-y-2 pt-3">
+      <div className="flex gap-2.5 rounded-xl border border-human/50 bg-human/10 p-3">
+        <Avatar p={g.players[g.humanId]} size={26} />
+        <div className="min-w-0 text-sm leading-relaxed">
+          <span className="font-mono font-bold">{g.players[g.humanId].name}</span>
+          <span className="mx-1.5 font-mono text-human">⚖ {t.myDefense}</span>
+          <span>{app.defense || '…'}</span>
+        </div>
+      </div>
+      <h3 className="pt-2 font-mono text-xs tracking-widest text-mute">// {t.reconsider.toUpperCase()}</h3>
+      {app.reactions.slice(0, shown).map((a) => (
+        <div key={`r${a.accuser}`} className="rise flex gap-2.5 rounded-xl border border-warn/40 bg-panel/70 p-3">
+          <Avatar p={g.players[a.accuser]} size={26} />
+          <div className="min-w-0 text-sm leading-relaxed">
+            <span className="font-mono font-bold">{g.players[a.accuser].name}</span>
+            <span className={`mx-1.5 font-mono ${a.target === g.humanId ? 'text-human' : 'text-machine'}`}>→ {g.players[a.target].name}</span>
+            <span className="text-[#c8ccd8]">{a.line}</span>
+          </div>
+        </div>
+      ))}
+      {!done && shown < app.reactions.length + 1 && (
+        <div className="px-3 py-2 font-mono text-xs text-mute">
+          {t.thinking} <Dots />
+        </div>
+      )}
+      {done && app.reactions.length === 0 && <div className="px-3 py-2 font-mono text-xs text-mute">{t.noChange}</div>}
+    </div>
   );
 }
 

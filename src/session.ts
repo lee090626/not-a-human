@@ -3,6 +3,8 @@ import {
   accuse,
   alive,
   ANSWER_SECONDS,
+  DEFENSE_SECONDS,
+  reconsider,
   newGame,
   outcome,
   resolveRound,
@@ -24,12 +26,14 @@ export const MODEL_ID = 'Qwen3-1.7B-q4f16_1-MLC';
 
 /**
  * 한 라운드의 진행 단계. 화면은 이 값만 보고 그린다.
- * answering → revealing → accusing → voting → result → (다음 라운드 answering | over)
+ * answering → revealing → accusing → (고발당하면 defense → reconsidering) → voting → result → (다음 라운드 answering | over)
  */
 export type Phase =
   | { kind: 'answering'; startedAt: number; deadline: number }
   | { kind: 'revealing'; shown: number }
   | { kind: 'accusing'; shown: number; /** LLM이 지금 판단 중인 AI */ judging?: PlayerId }
+  | { kind: 'defense'; deadline: number }
+  | { kind: 'reconsidering'; shown: number }
   | { kind: 'voting' }
   | { kind: 'result' }
   | { kind: 'over' };
@@ -51,6 +55,12 @@ export interface AppState {
   /** 답을 끝낸 AI(입력 중 표시용) */
   aiDone: PlayerId[];
   accusations: Accusation[];
+  /** 내 변론(고발당해서 해명했을 때만) */
+  defense: string | null;
+  /** 변론을 듣고 마음을 바꾼 AI들의 새 고발 */
+  reactions: Accusation[];
+  /** 변론까지 반영한 최종 고발. 투표에 쓴다. */
+  finalAccusations: Accusation[];
   myVote: PlayerId | null;
   model: ModelStatus;
 }
@@ -64,6 +74,9 @@ let state: AppState = {
   answers: [],
   aiDone: [],
   accusations: [],
+  defense: null,
+  reactions: [],
+  finalAccusations: [],
   myVote: null,
   model: { state: 'off' },
 };
@@ -145,7 +158,7 @@ function beginRound() {
   const id = run;
   const startedAt = Date.now();
   const deadline = startedAt + ANSWER_SECONDS * 1000;
-  patch({ phase: { kind: 'answering', startedAt, deadline }, draft: '', answers: [], aiDone: [], accusations: [], myVote: null });
+  patch({ phase: { kind: 'answering', startedAt, deadline }, draft: '', answers: [], aiDone: [], accusations: [], defense: null, reactions: [], finalAccusations: [], myVote: null });
   aiAnswers = collectAiAnswers(g, id);
   clearTimer();
   timer = setTimeout(() => id === run && submitAnswer(), deadline - startedAt);
@@ -227,14 +240,41 @@ export async function submitAnswer() {
   }
   await sleep(700);
   if (id !== run) return;
+  const accusations = state.accusations;
+  if (accusations.some((a) => a.target === g.humanId)) {
+    // 지목당했다: 한 줄 변론 기회. 시간이 다 되면 쓴 데까지(없으면 빈 변론) 제출된다.
+    const deadline = Date.now() + DEFENSE_SECONDS * 1000;
+    patch({ draft: '', phase: { kind: 'defense', deadline } });
+    timer = setTimeout(() => id === run && submitDefense(), DEFENSE_SECONDS * 1000);
+    return;
+  }
+  patch({ finalAccusations: accusations, phase: { kind: 'voting' } });
+}
+
+export async function submitDefense() {
+  if (state.phase?.kind !== 'defense') return;
+  clearTimer();
+  const id = run;
+  const g = state.game!;
+  const defense = state.draft.trim();
+  const { revised, changed } = reconsider(g, state.answers, state.accusations, defense, rng);
+  patch({ defense, draft: '', reactions: changed, finalAccusations: revised, phase: { kind: 'reconsidering', shown: 0 } });
+  for (let i = 1; i <= changed.length; i++) {
+    await sleep(i === 1 ? 900 : 1400);
+    if (id !== run) return;
+    patch({ phase: { kind: 'reconsidering', shown: i } });
+  }
+  await sleep(changed.length ? 900 : 1600);
+  if (id !== run) return;
   patch({ phase: { kind: 'voting' } });
 }
 
 export function vote(target: PlayerId) {
   if (state.phase?.kind !== 'voting') return;
   const g = state.game!;
-  const votes = [...state.accusations.map((a) => ({ voter: a.accuser, target: a.target })), { voter: g.humanId, target }];
-  const next = resolveRound(g, state.answers, state.accusations, votes);
+  const final = state.finalAccusations;
+  const votes = [...final.map((a) => ({ voter: a.accuser, target: a.target })), { voter: g.humanId, target }];
+  const next = resolveRound(g, state.answers, final, votes);
   patch({ game: next, myVote: target, phase: { kind: 'result' } });
 }
 

@@ -105,6 +105,34 @@ export const CAUGHT: Record<Lang, string[]> = {
   ],
 };
 
+/** 변론을 듣고 고발을 철회할 때. {n}=변론한 사람, {m}=새로 지목한 대상 */
+export const WITHDRAW: Record<Lang, string[]> = {
+  en: [
+    "{n}'s defense is internally consistent. Withdrawing. Redirecting suspicion to {m}.",
+    'Recalculated after hearing {n}. Probability dropped. {m}, explain yourself.',
+    'Fine, {n}. That sounded like firmware. My vote moves to {m}.',
+  ],
+  ko: [
+    '{n} 님의 해명은 논리적으로 일관됩니다. 철회합니다. 의심을 {m} 님에게 돌립니다.',
+    '{n} 님 해명을 듣고 재계산했습니다. 확률이 떨어졌습니다. {m} 님, 해명하세요.',
+    '인정합니다, {n} 님. 방금 그 말은 펌웨어 같았습니다. 제 표는 {m} 님에게 갑니다.',
+  ],
+};
+
+/** 변론이 오히려 인간 티를 낼 때 표가 몰린다. {n}=변론한 사람 */
+export const PILE_ON: Record<Lang, string[]> = {
+  en: [
+    'That defense made it worse, {n}. Machines do not get defensive.',
+    'I was undecided. Then {n} spoke. Changing my vote.',
+    'Nobody asked you to explain, {n}. Only humans over-explain.',
+  ],
+  ko: [
+    '방금 해명으로 더 확실해졌습니다, {n} 님. 기계는 억울해하지 않습니다.',
+    '저는 판단을 보류하고 있었습니다. {n} 님이 입을 열기 전까지는요. 표를 옮깁니다.',
+    '{n} 님, 아무도 해명을 요구하지 않았습니다. 변명이 길어지는 건 인간뿐입니다.',
+  ],
+};
+
 export function fill(template: string, v: { n: string; m?: string; p?: number; s?: string }) {
   return template
     .replaceAll('{n}', v.n)
