@@ -13,13 +13,13 @@ describe('LLM 판정', () => {
   it('프롬프트에 자기 답은 빼고 다른 사람 답만 넣는다', () => {
     const m = judgePrompt(g, answers, ais[0].id, seededRng(1));
     const last = m.at(-1)!.content;
-    expect(last).not.toContain(`${ais[0].name} (`);
-    expect(last).toContain(`${human.name} (`);
+    expect(last).not.toContain(`${ais[0].name}:`);
+    expect(last).toContain(`${human.name}:`);
   });
 
   it('답마다 분류기 단서를 붙여 넘긴다', () => {
     const last = judgePrompt(g, answers, ais[0].id, seededRng(1)).at(-1)!.content;
-    const line = last.split('\n').find((l) => l.startsWith(`${human.name} (`))!;
+    const line = last.split('\n').find((l) => l.startsWith(`${human.name}:`))!;
     expect(line).toContain('인간 단서');
     expect(line).toContain('웃음 "ㅋㅋ"');
   });

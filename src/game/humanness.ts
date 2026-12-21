@@ -18,8 +18,7 @@ export type Signal =
   | 'anecdote'
   | 'elongation'
   | 'aiSpeak'
-  | 'slow'
-  | 'fast';
+  | 'brief';
 
 export interface Hit {
   signal: Signal;
@@ -34,6 +33,7 @@ export interface Humanness {
 }
 
 const BASE = 30;
+const BRIEF: Record<Lang, number> = { ko: 18, en: 24 };
 
 const RX = {
   emoji: /\p{Extended_Pictographic}/u,
@@ -58,10 +58,7 @@ const RX = {
   finalPunct: /[.!?。…)"'’”]\s*$/,
 } as const;
 
-/** 사람이 한 글자 치는 데 드는 넉넉한 시간(모바일 한글 기준). */
-export const TYPING_MS = 350;
-
-export function analyze(text: string, lang: Lang, ms?: number): Humanness {
+export function analyze(text: string, lang: Lang): Humanness {
   const t = text.trim();
   const hits: Hit[] = [];
   const add = (signal: Signal, weight: number, match?: string) => hits.push({ signal, weight, match });
@@ -93,20 +90,14 @@ export function analyze(text: string, lang: Lang, ms?: number): Humanness {
   const elong = found(RX.elongation);
   if (elong && !laugh) add('elongation', 8, elong);
   if (!RX.finalPunct.test(t) && !emoji) add('noPunct', 8);
-  if ([...t].length < 10) add('short', 14);
+  const len = [...t].length;
+  if (len < 10) add('short', 14);
+  // AI들은 늘 한두 문장으로 길게 말한다(대본 답은 한국어 21자, 영어 27자 이상). 짧고 무난한 답은 사람 티가 난다.
+  else if (len < BRIEF[lang]) add('brief', 10);
 
   const ai = t.match(RX.aiSpeak[lang]);
   if (ai) add('aiSpeak', -Math.min(30, ai.length * 12), ai[0]);
 
-  if (ms !== undefined) {
-    // 타자 치는 시간은 봐준다: 글자당 TYPING_MS를 빼고 남은 '머뭇거린 시간'만 본다.
-    // 그래야 길고 공들인 답을 쓰는 사람이 시간 때문에 손해 보지 않는다.
-    const hesitation = ms - [...t].length * TYPING_MS;
-    const s = (ms / 1000).toFixed(1);
-    if (hesitation > 20_000) add('slow', 18, s);
-    else if (hesitation > 12_000) add('slow', 10, s);
-    else if (ms < 6_000) add('fast', -6, s);
-  }
 
   const raw = BASE + hits.reduce((sum, h) => sum + h.weight, 0);
   return { score: Math.max(1, Math.min(99, Math.round(raw))), hits };

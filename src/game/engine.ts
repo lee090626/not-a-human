@@ -120,7 +120,7 @@ export function scriptedAnswer(g: Game, id: PlayerId, rng: Rng): { text: string;
 }
 
 export function scoreAnswer(g: Game, playerId: PlayerId, text: string, ms: number): Answer {
-  return { playerId, text, ms, humanness: analyze(text, g.lang, ms) };
+  return { playerId, text, ms, humanness: analyze(text, g.lang) };
 }
 
 /** 각 AI가 누구를 가장 인간 같다고 보는지 정하고, 고발 대사를 만든다. */

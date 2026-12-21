@@ -213,7 +213,6 @@ function AnswerCard(p: { a: Answer; g: GameT; t: Strings; accused: number; onVot
         <div className="flex-1 leading-tight">
           <span className="font-mono text-sm font-bold">{player.name}</span>
           {mine && <span className="ml-1 text-xs text-mute">({t.you})</span>}
-          <span className="ml-2 font-mono text-xs text-mute">{(a.ms / 1000).toFixed(1)}s</span>
         </div>
         {p.accused > 0 && (
           <span className="pop rounded-md bg-human/15 px-2 py-0.5 font-mono text-xs font-bold text-human">

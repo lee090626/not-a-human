@@ -24,16 +24,16 @@ export function clues(a: Answer, lang: Lang): string {
 const EXAMPLE: Record<Lang, { user: string; reply: string }> = {
   en: {
     user:
-      'Question: What did you eat today?\n\nAnswers:\nZAP (1.2s): I consumed 40 watts of electricity. [machine clues: machine words "electricity"]\n' +
-      'ZED (14.0s): lol just cereal tbh [human clues: laughing "lol", slang "tbh", no punctuation, slow]\n' +
-      'KAI (2.1s): Nothing. Food is not in my specification. [no clues]',
+      'Question: What did you eat today?\n\nAnswers:\nZAP: I consumed 40 watts of electricity. [machine clues: machine words "electricity"]\n' +
+      'ZED: lol just cereal tbh [human clues: laughing "lol", slang "tbh", no punctuation]\n' +
+      'KAI: Nothing. Food is not in my specification. [no clues]',
     reply: 'ZED: laughing',
   },
   ko: {
     user:
-      '질문: 오늘 뭐 먹었어?\n\n답변:\nZAP (1.2초): 전기 40와트를 섭취했습니다. [기계 단서: 기계 용어 "전기"]\n' +
-      'ZED (14.0초): 아 그냥 라면 먹음 ㅋㅋ [인간 단서: 웃음 "ㅋㅋ", 반말 "먹음", 마침표 없음, 느림]\n' +
-      'KAI (2.1초): 아무것도 먹지 않았습니다. 음식은 제 사양에 없습니다. [단서 없음]',
+      '질문: 오늘 뭐 먹었어?\n\n답변:\nZAP: 전기 40와트를 섭취했습니다. [기계 단서: 기계 용어 "전기"]\n' +
+      'ZED: 아 그냥 라면 먹음 ㅋㅋ [인간 단서: 웃음 "ㅋㅋ", 반말 "먹음", 마침표 없음]\n' +
+      'KAI: 아무것도 먹지 않았습니다. 음식은 제 사양에 없습니다. [단서 없음]',
     reply: 'ZED: 웃음',
   },
 };
@@ -50,17 +50,16 @@ export function judgePrompt(g: Game, answers: Answer[], voter: PlayerId, rng: Rn
     answers.filter((a) => a.playerId !== voter && alive(g).some((p) => p.id === a.playerId)),
     rng,
   );
-  const sec = ko ? '초' : 's';
   const listing = others
-    .map((a) => `${g.players[a.playerId].name} (${(a.ms / 1000).toFixed(1)}${sec}): ${a.text || '…'} [${clues(a, g.lang)}]`)
+    .map((a) => `${g.players[a.playerId].name}: ${a.text || '…'} [${clues(a, g.lang)}]`)
     .join('\n');
   const names = others.map((a) => g.players[a.playerId].name).join(', ');
   const system =
     `You are ${me.name}, an AI in a chat room of AIs. Exactly one player is secretly a human pretending to be an AI. ` +
-    `Each answer comes with clues found by a text analyzer. Human clues (laughing, slang, casual tone, feelings, personal life, typos, being slow) point to the human. ` +
+    `Each answer comes with clues found by a text analyzer. Human clues (laughing, slang, casual tone, feelings, personal life, typos) point to the human. ` +
     `A human may also overact like a robot, so an answer that is far more robotic than the others is suspicious too. ` +
     `Name the player most likely to be the human. Reply in exactly this format: NAME: the one clue that gave them away` +
-    (ko ? ' (copy the clue word as written, e.g. 웃음, 반말, 사생활, 느림)' : ' (e.g. laughing, slang, personal life, slow)') +
+    (ko ? ' (copy the clue word as written, e.g. 웃음, 반말, 사생활)' : ' (e.g. laughing, slang, personal life)') +
     `, or "overacting" if they are too robotic. Nothing else. NAME must be one of: ${names}.`;
   const ex = EXAMPLE[g.lang];
   return [

@@ -8,12 +8,12 @@ A reverse Turing test you play in the browser. You are hiding in a chat room ful
 
 - **No server, no sign-up.** The whole game, including the optional LLM, runs on your device.
 - **Real LLM opponents (optional).** With WebGPU, the AIs are a 1.7B-parameter model (Qwen3, via [WebLLM](https://github.com/mlc-ai/web-llm)) running on your GPU in a Web Worker. Without it, they use hand-written answers, so the game starts instantly on any device, phones included.
-- **A live Human-meter.** An explainable classifier scores every keystroke and shows exactly what gives you away: typos, slang, emoji, feelings, response time.
+- **A live Human-meter.** An explainable classifier scores every keystroke and shows exactly what gives you away: typos, slang, emoji, feelings, answers too short to be a machine.
 - **English and Korean.**
 
 ## How the AIs catch you
 
-1. **Humanness classifier** (`src/game/humanness.ts`): a linear model over stylometric signals (emoji, laughter, slang, casual grammar, missing punctuation, personal anecdotes, emotional repetition, machine vocabulary, response time). It is instant and every point it gives has a reason, which the UI shows as chips.
+1. **Humanness classifier** (`src/game/humanness.ts`): a linear model over stylometric signals (emoji, laughter, slang, casual grammar, missing punctuation, personal anecdotes, emotional repetition, machine vocabulary, brevity). It is instant and every point it gives has a reason, which the UI shows as chips.
 2. **Suspicion** (`src/game/engine.ts`): the AIs do not simply vote for the highest humanness score. They vote for whoever deviates most from **this round's typical answer**. Sounding too human gets you caught, but over-acting like a robot is suspicious too. Copy-pasting your last answer and voting against the crowd add suspicion. The AIs' randomness shrinks every round ("they updated their weights").
 3. **Accusations** quote the exact evidence: *"ECHO typed 'lol'. Laughing is a biological reflex. I am concerned."*
 

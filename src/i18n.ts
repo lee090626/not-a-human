@@ -14,7 +14,7 @@ const en = {
   checkbox: "I'm not a human",
   checkboxHint: 'Tick the box to enter',
   how1t: 'Answer like an AI',
-  how1: 'Typos, slang, emoji and feelings give you away. So does being slow.',
+  how1: 'Typos, slang, emoji and feelings give you away.',
   how2t: 'Watch your Human-meter',
   how2: 'A classifier in your browser scores every keystroke. Keep it low.',
   how3t: 'Vote with the machines',
@@ -69,8 +69,7 @@ const en = {
   seconds: 's',
   signals: {
     emoji: 'emoji', laugh: 'laughing', slang: 'slang', casual: 'casual tone', formal: 'formal tone', lowercase: 'lowercase',
-    noPunct: 'no punctuation', short: 'too short', anecdote: 'personal life', elongation: 'emotion', aiSpeak: 'machine words',
-    slow: 'slow', fast: 'fast',
+    noPunct: 'no punctuation', short: 'too short', anecdote: 'personal life', elongation: 'emotion', aiSpeak: 'machine words', brief: 'brief',
   } as Record<string, string>,
   you: 'you',
   meterIdle: 'Start typing. The classifier is watching.',
@@ -143,8 +142,7 @@ const ko: Strings = {
   seconds: '초',
   signals: {
     emoji: '이모지', laugh: '웃음', slang: '줄임말·속어', casual: '반말', formal: '존댓말', lowercase: '소문자',
-    noPunct: '마침표 없음', short: '너무 짧음', anecdote: '사생활', elongation: '감정 표현', aiSpeak: '기계 용어',
-    slow: '느림', fast: '빠름',
+    noPunct: '마침표 없음', short: '너무 짧음', anecdote: '사생활', elongation: '감정 표현', aiSpeak: '기계 용어', brief: '짧은 답',
   },
   you: '나',
   meterIdle: '입력을 시작하세요. 분류기가 지켜보고 있습니다.',

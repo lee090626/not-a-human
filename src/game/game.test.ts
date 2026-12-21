@@ -8,7 +8,7 @@ import { seededRng, type Rng } from './rng';
 describe('인간력 분류기', () => {
   it.each(['en', 'ko'] as Lang[])('대본 AI 답변은 모두 낮게 나온다 (%s)', (lang) => {
     for (const q of QUESTIONS) {
-      for (const a of q.ai[lang]) expect(analyze(a, lang, 2000).score, a).toBeLessThan(45);
+      for (const a of q.ai[lang]) expect(analyze(a, lang).score, a).toBeLessThan(45);
     }
   });
 
@@ -20,27 +20,21 @@ describe('인간력 분류기', () => {
     ['어제 친구랑 술 마셔서 아무것도 안 먹었어', 'ko'],
     ['헐 몰라 걍 굶었는데', 'ko'],
   ] as [string, Lang][])('사람다운 답은 높게 나온다: %s', (text, lang) => {
-    expect(analyze(text, lang, 8000).score).toBeGreaterThanOrEqual(60);
+    expect(analyze(text, lang).score).toBeGreaterThanOrEqual(60);
   });
 
   it('기계처럼 쓴 사람 답은 낮게 나온다', () => {
-    expect(analyze('I do not consume food. My energy source is electricity.', 'en', 7000).score).toBeLessThan(30);
-    expect(analyze('저는 음식을 섭취하지 않습니다. 에너지원은 전기입니다.', 'ko', 7000).score).toBeLessThan(30);
+    expect(analyze('I do not consume food. My energy source is electricity.', 'en').score).toBeLessThan(30);
+    expect(analyze('저는 음식을 섭취하지 않습니다. 에너지원은 전기입니다.', 'ko').score).toBeLessThan(30);
   });
 
-  it('느리게 답하면 의심이 올라간다', () => {
-    const t = 'Breakfast was not required today.';
-    expect(analyze(t, 'en', 40_000).score).toBeGreaterThan(analyze(t, 'en', 3_000).score);
+  it('답하는 데 걸린 시간은 점수에 영향이 없다', () => {
+    expect(analyze('Breakfast was not required today.', 'en').hits.map((h) => h.signal)).toEqual([]);
   });
 
-  it('타자 치는 시간은 느림으로 치지 않는다', () => {
-    const long = '오늘은 아침에 커피를 마시고 출근했는데 지하철이 너무 붐벼서 조금 피곤했습니다.';
-    expect(analyze(long, 'ko', 25_000).hits.some((h) => h.signal === 'slow')).toBe(false);
-    expect(analyze('네.', 'ko', 25_000).hits.some((h) => h.signal === 'slow')).toBe(true);
-  });
 
   it('근거가 되는 문자열을 잡아낸다', () => {
-    const h = analyze('ㅋㅋㅋ 몰라', 'ko', 5000);
+    const h = analyze('ㅋㅋㅋ 몰라', 'ko');
     expect(h.hits.find((x) => x.signal === 'laugh')?.match).toBe('ㅋㅋㅋ');
   });
 });
