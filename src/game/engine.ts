@@ -1,6 +1,6 @@
 import type { Lang } from '../i18n';
 import { analyze, strongestTell, type Humanness } from './humanness';
-import { ACCUSE, fill, PILE_ON, WITHDRAW } from './lines';
+import { ACCUSE, AI_DEFENSE, fill, PILE_ON, WITHDRAW } from './lines';
 import { QUESTIONS, type Question } from './questions';
 import { pick, shuffle, type Rng } from './rng';
 
@@ -119,6 +119,23 @@ export function scriptedAnswer(g: Game, id: PlayerId, rng: Rng): { text: string;
   const q = currentQuestion(g);
   const p = g.players[id];
   return { text: q.ai[g.lang][p.voice % q.ai[g.lang].length], ms: 700 + Math.round(rng() * 2600) };
+}
+
+/** 가장 많이 고발당한 살아 있는 AI가 변론한다(동점은 무작위). 고발당한 AI가 없으면 null. 사람은 고르지 않는다. */
+export function pickDefender(g: Game, accusations: Accusation[], rng: Rng): PlayerId | null {
+  const counts = new Map<PlayerId, number>();
+  for (const a of accusations) counts.set(a.target, (counts.get(a.target) ?? 0) + 1);
+  const candidates = alive(g).filter((p) => !p.isHuman && counts.has(p.id));
+  if (!candidates.length) return null;
+  const top = Math.max(...candidates.map((p) => counts.get(p.id)!));
+  return pick(candidates.filter((p) => counts.get(p.id) === top), rng).id;
+}
+
+/** AI의 대본 변론. LLM이 없거나 실패했을 때 쓴다. 고발자 한 명의 이름을 넣는다. */
+export function scriptedDefense(g: Game, id: PlayerId, accusations: Accusation[], rng: Rng): string {
+  const accusers = accusations.filter((a) => a.target === id);
+  const a = g.players[pick(accusers, rng).accuser].name;
+  return fill(pick(AI_DEFENSE[g.lang], rng), { n: g.players[id].name, a });
 }
 
 export function scoreAnswer(g: Game, playerId: PlayerId, text: string, ms: number): Answer {

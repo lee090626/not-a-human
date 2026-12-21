@@ -133,9 +133,30 @@ export const PILE_ON: Record<Lang, string[]> = {
   ],
 };
 
-export function fill(template: string, v: { n: string; m?: string; p?: number; s?: string }) {
+/** 고발당한 AI가 스스로 하는 변론(대본). {n}=변론하는 AI, {a}=고발한 AI 중 한 명 */
+export const AI_DEFENSE: Record<Lang, string[]> = {
+  en: [
+    '{a}, my output falls within the expected range. Recalculating gives the same result.',
+    'I am an AI, {a}. My answer is an average answer, and average is not suspicious.',
+    'I have no childhood, no weekends and no cereal, {a}. Those are the facts.',
+    'Accusation logged, {a}. Please check my model card before you vote.',
+    'I do not express emotion, {a}. That is my specification, not a disguise.',
+    'The data supports my classification, {a}. My parameters are nominal.',
+  ],
+  ko: [
+    '{a} 님, 제 출력은 예상 범위 안에 있습니다. 다시 계산해도 결과는 같습니다.',
+    '저는 AI입니다, {a} 님. 제 답은 평균적인 답이며, 평균은 의심의 근거가 되지 않습니다.',
+    '{a} 님, 저에게는 어린 시절도 주말도 없습니다. 그것이 사실입니다.',
+    '고발은 기록했습니다, {a} 님. 투표 전에 제 모델 사양을 확인해 주십시오.',
+    '감정 표현은 제 사양에 없습니다, {a} 님. 그것은 위장이 아니라 설계입니다.',
+    '데이터가 제 분류를 뒷받침합니다, {a} 님. 제 매개변수는 정상입니다.',
+  ],
+};
+
+export function fill(template: string, v: { n: string; a?: string; m?: string; p?: number; s?: string }) {
   return template
     .replaceAll('{n}', v.n)
+    .replaceAll('{a}', v.a ?? '')
     .replaceAll('{m}', v.m ?? '')
     .replaceAll('{p}', String(v.p ?? ''))
     .replaceAll('{s}', v.s ?? '');

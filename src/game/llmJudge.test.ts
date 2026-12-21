@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { LlmClient } from '../llm/client';
 import { accuse, newGame, scoreAnswer } from './engine';
-import { judgePrompt, llmAccusation, parseVerdict, verdictLine } from './llmJudge';
+import { aiDefense, defensePrompt, judgePrompt, llmAccusation, llmDefense, parseVerdict, verdictLine } from './llmJudge';
+import { AI_DEFENSE, fill } from './lines';
 import { seededRng } from './rng';
 
 const g = newGame(seededRng(7), 'ko');
@@ -59,5 +60,42 @@ describe('LLM 판정', () => {
     const used = new Set<string>();
     for (let i = 0; i < 5; i++) used.add(verdictLine(g, answers, human.id, '웃음', seededRng(i), used));
     expect(used.size).toBe(5);
+  });
+});
+
+describe('AI 변론 (LLM)', () => {
+  const dg = newGame(seededRng(7), 'ko');
+  const [d, acc1] = dg.players.filter((p) => !p.isHuman);
+  const accusations = [{ accuser: acc1.id, target: d.id, line: '이모지가 감지되었습니다.' }];
+  const scripted = AI_DEFENSE.ko.map((t) => fill(t, { n: d.name, a: acc1.name }));
+
+  it('프롬프트: 자기를 지목한 말을 넣고 AI 말투 예시를 둔다', () => {
+    const m = defensePrompt(dg, d.id, accusations);
+    expect(m[0].content).toContain(d.name);
+    expect(m.at(-1)!.content).toContain(`${acc1.name}: 이모지가 감지되었습니다.`);
+    expect(m.filter((x) => x.role === 'assistant')).toHaveLength(1);
+  });
+
+  it('LLM이 던지면 대본 변론으로 대체한다', async () => {
+    const broken: LlmClient = { chat: async () => { throw new Error('timeout'); } };
+    const r = await aiDefense(broken, dg, d.id, accusations, seededRng(1));
+    expect(r.byLlm).toBe(false);
+    expect(scripted).toContain(r.line);
+  });
+
+  it('LLM이 AI답게 쓰면 그 말을 쓴다', async () => {
+    const machine = '저는 AI입니다. 제 출력은 정상 범위 안에 있습니다.';
+    const llm: LlmClient = { chat: async () => `"${machine}"` };
+    expect(await llmDefense(llm, dg, d.id, accusations)).toBe(machine);
+    expect(await aiDefense(llm, dg, d.id, accusations, seededRng(1))).toEqual({ line: machine, byLlm: true });
+  });
+
+  it('사람처럼 쓰거나 비었거나 너무 길면 버리고 대본을 쓴다', async () => {
+    for (const raw of ['아 진짜 억울해 ㅋㅋㅋ', '  ', '저는 AI입니다. '.repeat(20)]) {
+      const llm: LlmClient = { chat: async () => raw };
+      const r = await aiDefense(llm, dg, d.id, accusations, seededRng(1));
+      expect(r.byLlm).toBe(false);
+      expect(scripted).toContain(r.line);
+    }
   });
 });

@@ -323,6 +323,13 @@ function Accusations({ app, t }: { app: AppState; t: Strings }) {
             </div>
           </div>
         ))}
+        {app.aiDefense && <AiDefense app={app} t={t} />}
+        {phase.kind === 'aiDefense' && phase.line === null && (
+          <div className="flex items-center gap-2.5 px-3 py-2 font-mono text-xs text-mute">
+            <Avatar p={g.players[phase.speaker]} size={20} />
+            {g.players[phase.speaker].name} {t.aiDefenseWriting} <Dots />
+          </div>
+        )}
         {app.defense !== null && <Defense app={app} t={t} />}
         {judging !== undefined && (
           <div className="flex items-center gap-2.5 px-3 py-2 font-mono text-xs text-mute">
@@ -332,6 +339,27 @@ function Accusations({ app, t }: { app: AppState; t: Strings }) {
         )}
       </div>
     </section>
+  );
+}
+
+/** 고발당한 AI의 변론. 사람 변론 카드보다 먼저, 고발 아래에 보인다. */
+function AiDefense({ app, t }: { app: AppState; t: Strings }) {
+  const g = app.game!;
+  const d = app.aiDefense!;
+  const p = g.players[d.speaker];
+  return (
+    <div className="rise flex gap-2.5 rounded-xl border border-machine/40 bg-machine/[0.04] p-3">
+      <Avatar p={p} size={26} />
+      <div className="min-w-0 text-sm leading-relaxed">
+        <div className="font-mono text-xs text-machine">
+          ⚖ {t.aiDefenseTitle(p.name)}
+          {d.byLlm && (
+            <span className="ml-1.5 rounded border border-machine/40 px-1 align-middle font-mono text-[10px] text-machine">{t.llmBadge}</span>
+          )}
+        </div>
+        <span className="text-[#c8ccd8]">{d.line}</span>
+      </div>
+    </div>
   );
 }
 

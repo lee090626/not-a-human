@@ -15,7 +15,7 @@ async function playRound(answer: string) {
   fireEvent.change(box, { target: { value: answer } });
   fireEvent.keyDown(box, { key: 'Enter' });
   // AI 답변 대기 + 공개 + 고발 연출이 끝날 때까지
-  for (let i = 0; i < 60 && getState().phase?.kind !== 'voting'; i++) await advance(1000);
+  for (let i = 0; i < 90 && getState().phase?.kind !== 'voting'; i++) await advance(1000);
   expect(getState().phase?.kind).toBe('voting');
   const g = getState().game!;
   const target = getState().accusations.find((a) => a.target !== g.humanId)?.target ?? g.players.find((p) => p.alive && !p.isHuman)!.id;

@@ -4,6 +4,7 @@ import {
   alive,
   ANSWER_SECONDS,
   DEFENSE_SECONDS,
+  pickDefender,
   reconsider,
   newGame,
   outcome,
@@ -16,7 +17,7 @@ import {
   type PlayerId,
 } from './game/engine';
 import { llmAnswer } from './game/llmAnswer';
-import { llmAccusation } from './game/llmJudge';
+import { aiDefense, llmAccusation } from './game/llmJudge';
 import { shuffle, type Rng } from './game/rng';
 import { seededRng } from './game/rng';
 import { detectLang, type Lang } from './i18n';
@@ -26,12 +27,13 @@ export const MODEL_ID = 'Qwen3-1.7B-q4f16_1-MLC';
 
 /**
  * 한 라운드의 진행 단계. 화면은 이 값만 보고 그린다.
- * answering → revealing → accusing → (고발당하면 defense → reconsidering) → voting → result → (다음 라운드 answering | over)
+ * answering → revealing → accusing → (AI가 고발당했으면 aiDefense) → (사람이 고발당하면 defense → reconsidering) → voting → result → (다음 라운드 answering | over)
  */
 export type Phase =
   | { kind: 'answering'; startedAt: number; deadline: number }
   | { kind: 'revealing'; shown: number }
   | { kind: 'accusing'; shown: number; /** LLM이 지금 판단 중인 AI */ judging?: PlayerId }
+  | { kind: 'aiDefense'; speaker: PlayerId; /** LLM이 쓰는 중이면 null */ line: string | null }
   | { kind: 'defense'; deadline: number }
   | { kind: 'reconsidering'; shown: number }
   | { kind: 'voting' }
@@ -55,6 +57,8 @@ export interface AppState {
   /** 답을 끝낸 AI(입력 중 표시용) */
   aiDone: PlayerId[];
   accusations: Accusation[];
+  /** 고발당한 AI의 변론(고발당한 AI가 있을 때만). 다음 단계에서도 계속 보인다. */
+  aiDefense: { speaker: PlayerId; line: string; byLlm: boolean } | null;
   /** 내 변론(고발당해서 해명했을 때만) */
   defense: string | null;
   /** 변론을 듣고 마음을 바꾼 AI들의 새 고발 */
@@ -74,6 +78,7 @@ let state: AppState = {
   answers: [],
   aiDone: [],
   accusations: [],
+  aiDefense: null,
   defense: null,
   reactions: [],
   finalAccusations: [],
@@ -158,7 +163,7 @@ function beginRound() {
   const id = run;
   const startedAt = Date.now();
   const deadline = startedAt + ANSWER_SECONDS * 1000;
-  patch({ phase: { kind: 'answering', startedAt, deadline }, draft: '', answers: [], aiDone: [], accusations: [], defense: null, reactions: [], finalAccusations: [], myVote: null });
+  patch({ phase: { kind: 'answering', startedAt, deadline }, draft: '', answers: [], aiDone: [], accusations: [], aiDefense: null, defense: null, reactions: [], finalAccusations: [], myVote: null });
   aiAnswers = collectAiAnswers(g, id);
   clearTimer();
   timer = setTimeout(() => id === run && submitAnswer(), deadline - startedAt);
@@ -240,6 +245,16 @@ export async function submitAnswer() {
   }
   await sleep(700);
   if (id !== run) return;
+  // 가장 많이 고발당한 AI가 한 줄로 변론한다. 사람 변론 차례 전에 보여줘서 사람도 그 말을 보고 해명한다.
+  const speaker = pickDefender(g, state.accusations, rng);
+  if (speaker !== null) {
+    patch({ phase: { kind: 'aiDefense', speaker, line: null } });
+    const { line, byLlm } = await aiDefense(llm, g, speaker, state.accusations, rng, runCtrl.signal);
+    if (id !== run) return;
+    patch({ aiDefense: { speaker, line, byLlm }, phase: { kind: 'aiDefense', speaker, line } });
+    await sleep(1800);
+    if (id !== run) return;
+  }
   const accusations = state.accusations;
   if (accusations.some((a) => a.target === g.humanId)) {
     // 지목당했다: 한 줄 변론 기회. 시간이 다 되면 쓴 데까지(없으면 빈 변론) 제출된다.

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Lang } from '../i18n';
-import { accuse, alive, newGame, outcome, reconsider, resolveRound, scoreAnswer, scriptedAnswer, summarize, type Game } from './engine';
+import { accuse, alive, newGame, outcome, pickDefender, reconsider, resolveRound, scoreAnswer, scriptedAnswer, summarize, type Game } from './engine';
 import { analyze } from './humanness';
 import { QUESTIONS } from './questions';
 import { seededRng, type Rng } from './rng';
@@ -203,5 +203,28 @@ describe('고발 대사', () => {
       const lines = accuse(g, answers, rng).map((a) => a.line);
       expect(new Set(lines).size).toBe(lines.length);
     }
+  });
+});
+
+describe('AI 변론 상대', () => {
+  it('가장 많이 고발당한 AI를 고르고, 사람은 고르지 않는다', () => {
+    const g = newGame(seededRng(9), 'ko');
+    const [a, b, c] = g.players.filter((p) => !p.isHuman);
+    const human = g.players[g.humanId];
+    const acc = (accuser: number, target: number) => ({ accuser, target, line: '' });
+    const accusations = [acc(a.id, human.id), acc(b.id, human.id), acc(c.id, human.id), acc(human.id, b.id), acc(a.id, b.id), acc(c.id, a.id)];
+    expect(pickDefender(g, accusations, seededRng(1))).toBe(b.id);
+    expect(pickDefender(g, [acc(a.id, human.id)], seededRng(1))).toBeNull();
+    expect(pickDefender(g, [], seededRng(1))).toBeNull();
+  });
+
+  it('동점이면 고발당한 AI 중 하나를 고른다', () => {
+    const g = newGame(seededRng(9), 'ko');
+    const [a, b, c] = g.players.filter((p) => !p.isHuman);
+    const accusations = [
+      { accuser: c.id, target: a.id, line: '' },
+      { accuser: c.id, target: b.id, line: '' },
+    ];
+    for (let s = 0; s < 10; s++) expect([a.id, b.id]).toContain(pickDefender(g, accusations, seededRng(s)));
   });
 });
