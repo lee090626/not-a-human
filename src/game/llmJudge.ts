@@ -87,7 +87,7 @@ export function parseVerdict(g: Game, voter: PlayerId, raw: string): { target: P
 
 /** 이름 뒤에 붙은 조사·접속어를 떼고, 끊긴 문장은 마지막 완결 문장까지만 남긴다. 언어가 다르면 버린다. */
 export function tidyLine(raw: string, lang: Lang): string {
-  let line = raw.replace(/^(님[은는이가]|[은는가](?=\s|[가-힣"“]))\s*/, '').replace(/^because\s+/i, '').trim();
+  let line = raw.replace(/^(님[은는이가]|[은는가](?=\s|[가-힣"“]))\s*/, '').replace(/^because\s+/i, '').replace(/\s*NAME\s*:.*$/i, '').trim();
   const hangul = /[가-힣]/.test(line);
   if (lang === 'ko' ? !hangul : hangul) return '';
   if (line.length > 140) line = line.slice(0, 140);

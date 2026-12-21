@@ -53,6 +53,7 @@ describe('LLM 판정', () => {
     expect(tidyLine('는 웃음과 줄임말을 썼습니다. 인간입', 'ko')).toBe('웃음과 줄임말을 썼습니다.');
     expect(tidyLine('because they laughed', 'ko')).toBe('');
     expect(tidyLine('because they laughed and hesitated', 'en')).toBe('They laughed and hesitated…');
+    expect(tidyLine('반말을 썼습니다. NAME: BYTE.', 'ko')).toBe('반말을 썼습니다.');
     expect(tidyLine('이 답변은 너무 인간적입니다.', 'ko')).toBe('이 답변은 너무 인간적입니다.');
   });
 
