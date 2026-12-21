@@ -193,3 +193,15 @@ describe('변론', () => {
     expect(piled / 50).toBeGreaterThan(2);
   });
 });
+
+describe('고발 대사', () => {
+  it('한 라운드에서 같은 대사가 겹치지 않는다', () => {
+    for (let s = 1; s <= 50; s++) {
+      const rng = seededRng(s);
+      const g = newGame(rng, 'ko');
+      const answers = alive(g).map((p) => scoreAnswer(g, p.id, p.isHuman ? '아 몰라 ㅋㅋ' : scriptedAnswer(g, p.id, rng).text, 2000));
+      const lines = accuse(g, answers, rng).map((a) => a.line);
+      expect(new Set(lines).size).toBe(lines.length);
+    }
+  });
+});

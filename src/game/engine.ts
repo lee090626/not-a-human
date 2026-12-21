@@ -139,7 +139,14 @@ export function accuse(g: Game, answers: Answer[], rng: Rng): Accusation[] {
       if (!best || s > best.s) best = { id: p.id, s };
     }
     const target = best!.id;
-    out.push({ accuser: ai.id, target, line: accusationLine(g, answers, target, rng, byId.get(target)) });
+    // 같은 라운드에서 같은 대사가 겹치지 않게 몇 번 다시 뽑고, 그래도 겹치면 동의 대사로
+    let line = accusationLine(g, answers, target, rng, byId.get(target));
+    for (let i = 0; i < 6 && out.some((a) => a.line === line); i++) line = accusationLine(g, answers, target, rng, byId.get(target));
+    if (out.some((a) => a.line === line)) {
+      const fresh = shuffle(ACCUSE[g.lang].agree ?? [], rng).map((t) => fill(t, { n: g.players[target].name })).find((l) => !out.some((a) => a.line === l));
+      if (fresh) line = fresh;
+    }
+    out.push({ accuser: ai.id, target, line });
   }
   return out;
 }
@@ -220,7 +227,7 @@ export function reconsider(
   let score = text ? analyze(text, g.lang).score : 99;
   const mine = answers.find((a) => a.playerId === g.humanId);
   if (text && mine && text === mine.text.trim()) score = Math.min(99, score + 15); // 같은 말 반복
-  const pWithdraw = Math.max(0, Math.min(0.75, (40 - score) / 40));
+  const pWithdraw = Math.max(0, Math.min(0.8, (45 - score) / 40));
   const pPile = Math.max(0, Math.min(0.8, (score - 45) / 55));
   const living = alive(g);
   const changed: Accusation[] = [];
