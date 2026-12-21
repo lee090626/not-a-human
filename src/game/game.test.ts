@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Lang } from '../i18n';
-import { accuse, alive, newGame, outcome, pickDefender, reconsider, resolveRound, scoreAnswer, scriptedAnswer, summarize, type Game } from './engine';
+import { accuse, alive, newGame, outcome, pickDefender, reconsider, reconsiderAi, resolveRound, scoreAnswer, scriptedAnswer, summarize, type Game } from './engine';
 import { analyze } from './humanness';
 import { QUESTIONS } from './questions';
 import { seededRng, type Rng } from './rng';
@@ -191,6 +191,53 @@ describe('변론', () => {
     let piled = 0;
     for (let s = 0; s < 50; s++) piled += reconsider(g, answers, none, '', seededRng(s)).changed.length;
     expect(piled / 50).toBeGreaterThan(2);
+  });
+});
+
+describe('AI 변론 뒤 재심', () => {
+  /** 첫 AI(speaker)가 변론한다. toHuman이면 나머지 AI가 사람을 지목하고, 아니면 speaker를 지목한다. */
+  const setup = (seed: number, toHuman: boolean) => {
+    const rng = seededRng(seed);
+    const g = newGame(rng, 'ko');
+    const answers = alive(g).map((p) => scoreAnswer(g, p.id, p.isHuman ? '아 몰라 ㅋㅋ' : scriptedAnswer(g, p.id, rng).text, 2000));
+    const [speaker, ...others] = alive(g).filter((p) => !p.isHuman);
+    const accusations = [
+      { accuser: speaker.id, target: g.humanId, line: '...' },
+      ...others.map((p) => ({ accuser: p.id, target: toHuman ? g.humanId : speaker.id, line: '...' })),
+    ];
+    return { g, answers, accusations, speaker: speaker.id, rng };
+  };
+
+  it('침착하게 변론하면 고발자 일부가 철회해 다른 사람을 지목하고, 자기를 지목하지는 않는다', () => {
+    let withdrawn = 0;
+    for (let s = 1; s <= 200; s++) {
+      const { g, answers, accusations, speaker, rng } = setup(s, false);
+      const { revised, changed } = reconsiderAi(g, answers, accusations, speaker, '해당 판단은 오류입니다. 제 출력 로그를 재검토해 주시기 바랍니다.', rng);
+      expect(revised).toHaveLength(accusations.length);
+      for (const a of revised) expect(a.accuser).not.toBe(a.target);
+      for (const c of changed) {
+        expect(c.target).not.toBe(speaker);
+        expect(c.line).toContain(g.players[speaker].name);
+      }
+      withdrawn += changed.length;
+    }
+    expect(withdrawn).toBeGreaterThan(0);
+  });
+
+  it('인간 티 나게 변론하면 사람을 지목하던 다른 AI들이 변론한 AI에게 몰리고, 변론한 AI 자신의 고발은 그대로다', () => {
+    let piled = 0;
+    for (let s = 1; s <= 200; s++) {
+      const { g, answers, accusations, speaker, rng } = setup(s, true);
+      const { revised, changed } = reconsiderAi(g, answers, accusations, speaker, '아 진짜 억울해 ㅠㅠ 아니라고요 ㅋㅋ', rng);
+      for (const a of revised) expect(a.accuser).not.toBe(a.target);
+      expect(revised[0]).toEqual(accusations[0]);
+      for (const c of changed) {
+        expect(c.target).toBe(speaker);
+        expect(c.line).toContain(g.players[speaker].name);
+      }
+      piled += changed.length;
+    }
+    expect(piled).toBeGreaterThan(0);
   });
 });
 

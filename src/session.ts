@@ -6,6 +6,7 @@ import {
   DEFENSE_SECONDS,
   pickDefender,
   reconsider,
+  reconsiderAi,
   newGame,
   outcome,
   resolveRound,
@@ -27,13 +28,14 @@ export const MODEL_ID = 'Qwen3-1.7B-q4f16_1-MLC';
 
 /**
  * 한 라운드의 진행 단계. 화면은 이 값만 보고 그린다.
- * answering → revealing → accusing → (AI가 고발당했으면 aiDefense) → (사람이 고발당하면 defense → reconsidering) → voting → result → (다음 라운드 answering | over)
+ * answering → revealing → accusing → (AI가 고발당했으면 aiDefense → aiReconsidering) → (사람이 고발당하면 defense → reconsidering) → voting → result → (다음 라운드 answering | over)
  */
 export type Phase =
   | { kind: 'answering'; startedAt: number; deadline: number }
   | { kind: 'revealing'; shown: number }
   | { kind: 'accusing'; shown: number; /** LLM이 지금 판단 중인 AI */ judging?: PlayerId }
   | { kind: 'aiDefense'; speaker: PlayerId; /** LLM이 쓰는 중이면 null */ line: string | null }
+  | { kind: 'aiReconsidering'; shown: number }
   | { kind: 'defense'; deadline: number }
   | { kind: 'reconsidering'; shown: number }
   | { kind: 'voting' }
@@ -56,14 +58,17 @@ export interface AppState {
   answers: Answer[];
   /** 답을 끝낸 AI(입력 중 표시용) */
   aiDone: PlayerId[];
+  /** 처음 나온 고발. 고발 카드는 이것을 그대로 보여준다. */
   accusations: Accusation[];
   /** 고발당한 AI의 변론(고발당한 AI가 있을 때만). 다음 단계에서도 계속 보인다. */
   aiDefense: { speaker: PlayerId; line: string; byLlm: boolean } | null;
+  /** AI 변론을 듣고 마음을 바꾼 AI들의 새 고발 */
+  aiReactions: Accusation[];
   /** 내 변론(고발당해서 해명했을 때만) */
   defense: string | null;
   /** 변론을 듣고 마음을 바꾼 AI들의 새 고발 */
   reactions: Accusation[];
-  /** 변론까지 반영한 최종 고발. 투표에 쓴다. */
+  /** AI 재심과 사람 변론까지 반영한 최종 고발. 투표에 쓴다. */
   finalAccusations: Accusation[];
   myVote: PlayerId | null;
   model: ModelStatus;
@@ -79,6 +84,7 @@ let state: AppState = {
   aiDone: [],
   accusations: [],
   aiDefense: null,
+  aiReactions: [],
   defense: null,
   reactions: [],
   finalAccusations: [],
@@ -163,7 +169,7 @@ function beginRound() {
   const id = run;
   const startedAt = Date.now();
   const deadline = startedAt + ANSWER_SECONDS * 1000;
-  patch({ phase: { kind: 'answering', startedAt, deadline }, draft: '', answers: [], aiDone: [], accusations: [], aiDefense: null, defense: null, reactions: [], finalAccusations: [], myVote: null });
+  patch({ phase: { kind: 'answering', startedAt, deadline }, draft: '', answers: [], aiDone: [], accusations: [], aiDefense: null, aiReactions: [], defense: null, reactions: [], finalAccusations: [], myVote: null });
   aiAnswers = collectAiAnswers(g, id);
   clearTimer();
   timer = setTimeout(() => id === run && submitAnswer(), deadline - startedAt);
@@ -246,20 +252,31 @@ export async function submitAnswer() {
   await sleep(700);
   if (id !== run) return;
   // 가장 많이 고발당한 AI가 한 줄로 변론한다. 사람 변론 차례 전에 보여줘서 사람도 그 말을 보고 해명한다.
+  let accusations = state.accusations;
   const speaker = pickDefender(g, state.accusations, rng);
   if (speaker !== null) {
     patch({ phase: { kind: 'aiDefense', speaker, line: null } });
     const { line, byLlm } = await aiDefense(llm, g, speaker, state.accusations, rng, runCtrl.signal);
     if (id !== run) return;
     patch({ aiDefense: { speaker, line, byLlm }, phase: { kind: 'aiDefense', speaker, line } });
+    // 변론을 들은 고발자들이 다시 생각한다. 고발 카드는 처음 고발을 그대로 두고, 재심 결과만 하나씩 보여준다.
+    const { revised, changed } = reconsiderAi(g, state.answers, state.accusations, speaker, line, rng);
+    patch({ aiReactions: changed, phase: { kind: 'aiReconsidering', shown: 0 } });
     await sleep(1800);
     if (id !== run) return;
+    for (let i = 1; i <= changed.length; i++) {
+      await sleep(i === 1 ? 900 : 1400);
+      if (id !== run) return;
+      patch({ phase: { kind: 'aiReconsidering', shown: i } });
+    }
+    await sleep(changed.length ? 900 : 1600);
+    if (id !== run) return;
+    accusations = revised;
   }
-  const accusations = state.accusations;
   if (accusations.some((a) => a.target === g.humanId)) {
     // 지목당했다: 한 줄 변론 기회. 시간이 다 되면 쓴 데까지(없으면 빈 변론) 제출된다.
     const deadline = Date.now() + DEFENSE_SECONDS * 1000;
-    patch({ draft: '', phase: { kind: 'defense', deadline } });
+    patch({ finalAccusations: accusations, draft: '', phase: { kind: 'defense', deadline } });
     timer = setTimeout(() => id === run && submitDefense(), DEFENSE_SECONDS * 1000);
     return;
   }
@@ -272,7 +289,7 @@ export async function submitDefense() {
   const id = run;
   const g = state.game!;
   const defense = state.draft.trim();
-  const { revised, changed } = reconsider(g, state.answers, state.accusations, defense, rng);
+  const { revised, changed } = reconsider(g, state.answers, state.finalAccusations, defense, rng);
   patch({ defense, draft: '', reactions: changed, finalAccusations: revised, phase: { kind: 'reconsidering', shown: 0 } });
   for (let i = 1; i <= changed.length; i++) {
     await sleep(i === 1 ? 900 : 1400);

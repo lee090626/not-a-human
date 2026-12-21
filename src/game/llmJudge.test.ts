@@ -90,8 +90,15 @@ describe('AI 변론 (LLM)', () => {
     expect(await aiDefense(llm, dg, d.id, accusations, seededRng(1))).toEqual({ line: machine, byLlm: true });
   });
 
-  it('사람처럼 쓰거나 비었거나 너무 길면 버리고 대본을 쓴다', async () => {
-    for (const raw of ['아 진짜 억울해 ㅋㅋㅋ', '  ', '저는 AI입니다. '.repeat(20)]) {
+  it('사람처럼 써도 LLM 변론을 그대로 쓴다(실수는 재심에서 벌을 받는다)', async () => {
+    const slip = '아 진짜 억울해 ㅋㅋㅋ';
+    const llm: LlmClient = { chat: async () => slip };
+    expect(await llmDefense(llm, dg, d.id, accusations)).toBe(slip);
+    expect(await aiDefense(llm, dg, d.id, accusations, seededRng(1))).toEqual({ line: slip, byLlm: true });
+  });
+
+  it('비었거나 너무 길면 버리고 대본을 쓴다', async () => {
+    for (const raw of ['  ', '저는 AI입니다. '.repeat(20)]) {
       const llm: LlmClient = { chat: async () => raw };
       const r = await aiDefense(llm, dg, d.id, accusations, seededRng(1));
       expect(r.byLlm).toBe(false);

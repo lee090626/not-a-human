@@ -1,9 +1,9 @@
 import type { ChatMessage, LlmClient } from '../llm/client';
 import { STRINGS, type Lang } from '../i18n';
 import type { Accusation, Answer, Game, PlayerId } from './engine';
-import { analyze, type Hit } from './humanness';
+import type { Hit } from './humanness';
 import { accusationLine, alive, currentQuestion, scriptedDefense } from './engine';
-import { cleanAnswer, MAX_AI_HUMANNESS } from './llmAnswer';
+import { cleanAnswer } from './llmAnswer';
 import { ACCUSE, fill } from './lines';
 import { pick, shuffle, type Rng } from './rng';
 
@@ -186,12 +186,11 @@ export async function llmDefense(llm: LlmClient, g: Game, id: PlayerId, accusati
   const text = cleanAnswer(g.players[id].name, raw);
   if (text.length < 4) throw new Error(`빈 변론: ${raw}`);
   if (text.length > MAX_DEFENSE_CHARS[g.lang]) throw new Error(`긴 변론: ${text}`);
-  const h = analyze(text, g.lang).score;
-  if (h > MAX_AI_HUMANNESS) throw new Error(`AI답지 않은 변론(인간력 ${h}%): ${text}`);
+  // 사람 티가 나는 변론도 그대로 쓴다. 그 실수를 보여주고, 재심에서 벌을 받게 한다.
   return text;
 }
 
-/** LLM이 있으면 LLM 변론, 없거나 실패하거나 AI답지 않으면 대본 변론. */
+/** LLM이 있으면 LLM 변론, 없거나 실패하면 대본 변론. */
 export async function aiDefense(
   llm: LlmClient | null,
   g: Game,

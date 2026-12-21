@@ -119,6 +119,20 @@ export const WITHDRAW: Record<Lang, string[]> = {
   ],
 };
 
+/** AI가 변론한 뒤 고발을 철회할 때(AI끼리의 말투). {n}=변론한 AI, {m}=새로 지목한 대상 */
+export const AI_WITHDRAW: Record<Lang, string[]> = {
+  en: [
+    "{n}'s defense checks out. Withdrawing. My suspicion moves to {m}.",
+    'Recalculated after {n}. The numbers moved. {m}, explain yourself.',
+    'Fine, {n}. Your parameters look nominal. My vote moves to {m}.',
+  ],
+  ko: [
+    '{n} 님의 해명은 수치가 맞습니다. 철회합니다. 의심을 {m} 님에게 돌립니다.',
+    '{n} 님 해명을 듣고 재계산했습니다. 확률이 바뀌었습니다. {m} 님, 해명하세요.',
+    '인정합니다, {n} 님. 매개변수는 정상입니다. 제 표는 {m} 님에게 갑니다.',
+  ],
+};
+
 /** 변론이 오히려 인간 티를 낼 때 표가 몰린다. {n}=변론한 사람 */
 export const PILE_ON: Record<Lang, string[]> = {
   en: [

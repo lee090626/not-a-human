@@ -1,6 +1,6 @@
 import type { Lang } from '../i18n';
 import { analyze, strongestTell, type Humanness } from './humanness';
-import { ACCUSE, AI_DEFENSE, fill, PILE_ON, WITHDRAW } from './lines';
+import { ACCUSE, AI_DEFENSE, AI_WITHDRAW, fill, PILE_ON, WITHDRAW } from './lines';
 import { QUESTIONS, type Question } from './questions';
 import { pick, shuffle, type Rng } from './rng';
 
@@ -264,6 +264,56 @@ export function reconsider(
     }
     if (rng() >= pPile) return a;
     const next = { ...a, target: g.humanId, line: fill(pick(PILE_ON[g.lang], rng), { n: human.name }), byLlm: false };
+    changed.push(next);
+    return next;
+  });
+  return { revised, changed, score };
+}
+
+/**
+ * 고발당한 AI가 한 줄로 변론하면, 그 AI를 고발했던 AI들이 다시 생각한다.
+ * 침착한 변론이면 일부가 철회해 다른 살아 있는 참가자(사람 포함)를 지목하고,
+ * 인간 티가 나면 일부가 그 AI에게 표를 옮긴다. 바뀐 고발만 changed로 돌려준다.
+ */
+export function reconsiderAi(
+  g: Game,
+  answers: Answer[],
+  accusations: Accusation[],
+  speaker: PlayerId,
+  defense: string,
+  rng: Rng,
+): { revised: Accusation[]; changed: Accusation[]; score: number } {
+  const score = analyze(defense, g.lang).score;
+  const pWithdraw = Math.max(0, Math.min(0.4, (40 - score) / 80));
+  const pPile = Math.max(0, Math.min(0.6, (score - 40) / 60));
+  const living = alive(g);
+  const speakerName = g.players[speaker].name;
+  // 같은 라운드에서 같은 대사가 겹치지 않게, 아직 안 쓴 문구를 고른다
+  const used = new Set(accusations.map((a) => a.line));
+  const line = (pool: string[], v: { n: string; m?: string }) => {
+    const l = shuffle(pool, rng).map((t) => fill(t, v)).find((x) => !used.has(x)) ?? fill(pick(pool, rng), v);
+    used.add(l);
+    return l;
+  };
+  const changed: Accusation[] = [];
+  const revised = accusations.map((a) => {
+    if (a.target === speaker) {
+      if (rng() >= pWithdraw) return a;
+      let best: { id: PlayerId; s: number } | null = null;
+      for (const p of living) {
+        if (p.id === a.accuser || p.id === speaker) continue;
+        const s = suspicion(g, answers, p.id) + rng() * 10;
+        if (!best || s > best.s) best = { id: p.id, s };
+      }
+      if (!best) return a;
+      const next = { ...a, target: best.id, line: line(AI_WITHDRAW[g.lang], { n: speakerName, m: g.players[best.id].name }), byLlm: false };
+      changed.push(next);
+      return next;
+    }
+    // 변론한 AI 자신은 자기를 지목하지 않는다
+    if (a.accuser === speaker) return a;
+    if (rng() >= pPile) return a;
+    const next = { ...a, target: speaker, line: line(PILE_ON[g.lang], { n: speakerName }), byLlm: false };
     changed.push(next);
     return next;
   });

@@ -55,7 +55,7 @@ export function Game() {
             t={t}
             deadline={phase.deadline}
             total={DEFENSE_SECONDS}
-            title={t.defenseTitle(app.accusations.filter((a) => a.target === g.humanId).length)}
+            title={t.defenseTitle(app.finalAccusations.filter((a) => a.target === g.humanId).length)}
             placeholder={t.defensePlaceholder}
             send={t.defend}
             onSubmit={submitDefense}
@@ -324,6 +324,7 @@ function Accusations({ app, t }: { app: AppState; t: Strings }) {
           </div>
         ))}
         {app.aiDefense && <AiDefense app={app} t={t} />}
+        {app.aiDefense && <AiReconsider app={app} t={t} />}
         {phase.kind === 'aiDefense' && phase.line === null && (
           <div className="flex items-center gap-2.5 px-3 py-2 font-mono text-xs text-mute">
             <Avatar p={g.players[phase.speaker]} size={20} />
@@ -359,6 +360,35 @@ function AiDefense({ app, t }: { app: AppState; t: Strings }) {
         </div>
         <span className="text-[#c8ccd8]">{d.line}</span>
       </div>
+    </div>
+  );
+}
+
+/** AI 변론을 듣고 고발을 바꾼 AI들. 사람 재심 목록과 같은 모양이고, 생각 중이면 표시한다. */
+function AiReconsider({ app, t }: { app: AppState; t: Strings }) {
+  const g = app.game!;
+  const phase = app.phase!;
+  const pending = phase.kind === 'aiDefense' || phase.kind === 'aiReconsidering';
+  const shown = phase.kind === 'aiReconsidering' ? phase.shown : app.aiReactions.length;
+  return (
+    <div className="rise space-y-2 pt-3">
+      <h3 className="font-mono text-xs tracking-widest text-mute">// {t.reconsider.toUpperCase()}</h3>
+      {app.aiReactions.slice(0, shown).map((a) => (
+        <div key={`a${a.accuser}`} className="rise flex gap-2.5 rounded-xl border border-warn/40 bg-panel/70 p-3">
+          <Avatar p={g.players[a.accuser]} size={26} />
+          <div className="min-w-0 text-sm leading-relaxed">
+            <span className="font-mono font-bold">{g.players[a.accuser].name}</span>
+            <span className={`mx-1.5 font-mono ${a.target === g.humanId ? 'text-human' : 'text-machine'}`}>→ {g.players[a.target].name}</span>
+            <span className="text-[#c8ccd8]">{a.line}</span>
+          </div>
+        </div>
+      ))}
+      {pending && (
+        <div className="px-3 py-2 font-mono text-xs text-mute">
+          {t.thinking} <Dots />
+        </div>
+      )}
+      {!pending && app.aiReactions.length === 0 && <div className="px-3 py-2 font-mono text-xs text-mute">{t.noChange}</div>}
     </div>
   );
 }
