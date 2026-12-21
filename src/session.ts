@@ -14,6 +14,7 @@ import {
   type PlayerId,
 } from './game/engine';
 import { llmAnswer } from './game/llmAnswer';
+import { llmAccusation } from './game/llmJudge';
 import { shuffle, type Rng } from './game/rng';
 import { seededRng } from './game/rng';
 import { detectLang, type Lang } from './i18n';
@@ -28,7 +29,7 @@ export const MODEL_ID = 'Qwen3-1.7B-q4f16_1-MLC';
 export type Phase =
   | { kind: 'answering'; startedAt: number; deadline: number }
   | { kind: 'revealing'; shown: number }
-  | { kind: 'accusing'; shown: number }
+  | { kind: 'accusing'; shown: number; /** LLM이 지금 판단 중인 AI */ judging?: PlayerId }
   | { kind: 'voting' }
   | { kind: 'result' }
   | { kind: 'over' };
@@ -198,12 +199,31 @@ export async function submitAnswer() {
 
   await sleep(900);
   if (id !== run) return;
-  const accusations = accuse(g, answers, rng);
-  patch({ accusations, phase: { kind: 'accusing', shown: 0 } });
-  for (let i = 1; i <= accusations.length; i++) {
-    await sleep(i === 1 ? 400 : 1400);
-    if (id !== run) return;
-    patch({ phase: { kind: 'accusing', shown: i } });
+  const byCode = accuse(g, answers, rng);
+  if (llm) {
+    // 진짜 LLM 모드: AI마다 모델이 답을 직접 읽고 지목한다. 실패하면 그 AI만 코드 판정으로.
+    const accusations: Accusation[] = [];
+    patch({ accusations, phase: { kind: 'accusing', shown: 0, judging: byCode[0]?.accuser } });
+    for (let i = 0; i < byCode.length; i++) {
+      const started = Date.now();
+      let a: Accusation;
+      try {
+        a = await llmAccusation(llm, g, answers, byCode[i], rng, runCtrl.signal);
+      } catch {
+        return; // 판이 끝나 취소됨
+      }
+      await sleep(Math.max(0, (i === 0 ? 400 : 1200) - (Date.now() - started)));
+      if (id !== run) return;
+      accusations.push(a);
+      patch({ accusations: [...accusations], phase: { kind: 'accusing', shown: i + 1, judging: byCode[i + 1]?.accuser } });
+    }
+  } else {
+    patch({ accusations: byCode, phase: { kind: 'accusing', shown: 0 } });
+    for (let i = 1; i <= byCode.length; i++) {
+      await sleep(i === 1 ? 400 : 1400);
+      if (id !== run) return;
+      patch({ phase: { kind: 'accusing', shown: i } });
+    }
   }
   await sleep(700);
   if (id !== run) return;

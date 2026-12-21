@@ -71,6 +71,8 @@ export interface Accusation {
   accuser: PlayerId;
   target: PlayerId;
   line: string;
+  /** 진짜 LLM이 답을 읽고 직접 지목했는지(아니면 분류기 점수로 정함) */
+  byLlm?: boolean;
 }
 
 export interface Vote {

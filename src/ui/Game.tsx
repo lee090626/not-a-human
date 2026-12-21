@@ -258,7 +258,8 @@ function Accusations({ app, t }: { app: AppState; t: Strings }) {
   const phase = app.phase!;
   const shown = phase.kind === 'accusing' ? phase.shown : app.accusations.length;
   const follow = useFollow(phase.kind === 'accusing' ? shown : 0);
-  if (!shown) return null;
+  const judging = phase.kind === 'accusing' ? phase.judging : undefined;
+  if (!shown && judging === undefined) return null;
   return (
     <section className="mt-6">
       <h3 className="mb-2 font-mono text-xs tracking-widest text-mute">// {t.analysis.toUpperCase()}</h3>
@@ -270,9 +271,18 @@ function Accusations({ app, t }: { app: AppState; t: Strings }) {
               <span className="font-mono font-bold">{g.players[a.accuser].name}</span>
               <span className="mx-1.5 font-mono text-human">→ {g.players[a.target].name}</span>
               <span className="text-[#c8ccd8]">{a.line}</span>
+              {a.byLlm && (
+                <span className="ml-1.5 rounded border border-machine/40 px-1 align-middle font-mono text-[10px] text-machine">{t.llmBadge}</span>
+              )}
             </div>
           </div>
         ))}
+        {judging !== undefined && (
+          <div className="flex items-center gap-2.5 px-3 py-2 font-mono text-xs text-mute">
+            <Avatar p={g.players[judging]} size={20} />
+            {g.players[judging].name} {t.judging} <Dots />
+          </div>
+        )}
       </div>
     </section>
   );
