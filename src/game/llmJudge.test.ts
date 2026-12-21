@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { LlmClient } from '../llm/client';
 import { accuse, newGame, scoreAnswer } from './engine';
-import { judgePrompt, llmAccusation, parseVerdict, tidyLine } from './llmJudge';
+import { isNatural, judgePrompt, llmAccusation, parseVerdict, tidyLine } from './llmJudge';
 import { seededRng } from './rng';
 
 const g = newGame(seededRng(7), 'ko');
@@ -39,9 +39,9 @@ describe('LLM 판정', () => {
 
   it('모델이 지목하면 그 결과를, 엉뚱하게 답하거나 실패하면 코드 판정을 쓴다', async () => {
     const fallback = accuse(g, answers, seededRng(3))[0];
-    const pick: LlmClient = { chat: async () => `${human.name}: 감정이 느껴집니다.` };
+    const pick: LlmClient = { chat: async () => `${human.name}: "ㅋㅋ"라니요. 웃음은 생물학적 반사입니다.` };
     const a = await llmAccusation(pick, g, answers, fallback, seededRng(1));
-    expect(a).toMatchObject({ accuser: fallback.accuser, target: human.id, line: '감정이 느껴집니다.', byLlm: true });
+    expect(a).toMatchObject({ accuser: fallback.accuser, target: human.id, line: '"ㅋㅋ"라니요. 웃음은 생물학적 반사입니다.', byLlm: true });
 
     const junk: LlmClient = { chat: async () => '잘 모르겠습니다.' };
     expect(await llmAccusation(junk, g, answers, fallback, seededRng(1))).toEqual(fallback);
@@ -64,5 +64,13 @@ describe('LLM 판정', () => {
     expect(a.target).toBe(human.id);
     expect(a.byLlm).toBe(true);
     expect(a.line).toMatch(/[가-힣]/);
+  });
+
+  it('어색한 대사는 걸러낸다', () => {
+    expect(isNatural('"ㅋㅋ"라니요. 저라면 고르지 않을 글자입니다.', 'ko')).toBe(true);
+    expect(isNatural('인간 단서를 채택했음을 짐략합니다.', 'ko')).toBe(false);
+    expect(isNatural('웃음과 반말을 사용했고, 기계는 사용하지 않아.', 'ko')).toBe(false);
+    expect(isNatural('반말을 씁니다. 마침표도 없습니다. 느립니다. 수상합니다.', 'ko')).toBe(false);
+    expect(isNatural('KAI has a grandma. I have a changelog.', 'en')).toBe(true);
   });
 });
