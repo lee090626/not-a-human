@@ -1,32 +1,71 @@
 import type { ChatMessage, LlmClient } from '../llm/client';
+import { STRINGS, type Lang } from '../i18n';
 import type { Accusation, Answer, Game, PlayerId } from './engine';
+import type { Hit } from './humanness';
 import { alive, currentQuestion } from './engine';
 import { shuffle, type Rng } from './rng';
 
+/** 분류기가 찾은 단서를 사람이 읽는 말로. 판단은 모델이 하되, 무엇을 볼지 알려준다. */
+export function clues(a: Answer, lang: Lang): string {
+  const label = STRINGS[lang].signals;
+  const fmt = (h: Hit) => `${label[h.signal] ?? h.signal}${h.match ? ` "${h.match}"` : ''}`;
+  const human = a.humanness.hits.filter((h) => h.weight > 0).map(fmt);
+  const machine = a.humanness.hits.filter((h) => h.weight < 0).map(fmt);
+  const ko = lang === 'ko';
+  const parts = [
+    human.length ? `${ko ? '인간 단서' : 'human clues'}: ${human.join(', ')}` : '',
+    machine.length ? `${ko ? '기계 단서' : 'machine clues'}: ${machine.join(', ')}` : '',
+  ].filter(Boolean);
+  return parts.length ? parts.join(' / ') : ko ? '단서 없음' : 'no clues';
+}
+
+const EXAMPLE: Record<Lang, { user: string; reply: string }> = {
+  en: {
+    user:
+      'Question: What did you eat today?\n\nAnswers:\nZAP (1.2s): I consumed 40 watts of electricity. [machine clues: machine words "electricity"]\n' +
+      'ZED (14.0s): lol just cereal tbh [human clues: laughing "lol", slang "tbh", no punctuation, slow]\n' +
+      'KAI (2.1s): Nothing. Food is not in my specification. [no clues]',
+    reply: 'ZED: You laughed, used slang and took 14 seconds. Machines do not hesitate.',
+  },
+  ko: {
+    user:
+      '질문: 오늘 뭐 먹었어?\n\n답변:\nZAP (1.2초): 전기 40와트를 섭취했습니다. [기계 단서: 기계 용어 "전기"]\n' +
+      'ZED (14.0초): 아 그냥 라면 먹음 ㅋㅋ [인간 단서: 웃음 "ㅋㅋ", 반말 "먹음", 마침표 없음, 느림]\n' +
+      'KAI (2.1초): 아무것도 먹지 않았습니다. 음식은 제 사양에 없습니다. [단서 없음]',
+    reply: 'ZED: 웃음과 반말을 쓰셨고 14초나 망설이셨습니다. 기계는 망설이지 않습니다.',
+  },
+};
+
 /**
- * 진짜 LLM 모드에서 AI 한 명이 이번 라운드 답들을 직접 읽고 인간을 지목한다.
+ * 진짜 LLM 모드에서 AI 한 명이 이번 라운드 답과 단서를 읽고 인간을 지목한다.
  * 위치 편향을 줄이려고 투표자마다 답 순서를 섞는다. 자기 자신은 후보에서 뺀다.
  */
 export function judgePrompt(g: Game, answers: Answer[], voter: PlayerId, rng: Rng): ChatMessage[] {
   const me = g.players[voter];
   const q = currentQuestion(g);
+  const ko = g.lang === 'ko';
   const others = shuffle(
     answers.filter((a) => a.playerId !== voter && alive(g).some((p) => p.id === a.playerId)),
     rng,
   );
+  const sec = ko ? '초' : 's';
   const listing = others
-    .map((a) => `${g.players[a.playerId].name} (${(a.ms / 1000).toFixed(1)}s): ${a.text || '(no answer)'}`)
+    .map((a) => `${g.players[a.playerId].name} (${(a.ms / 1000).toFixed(1)}${sec}): ${a.text || '…'} [${clues(a, g.lang)}]`)
     .join('\n');
   const names = others.map((a) => g.players[a.playerId].name).join(', ');
-  const reasonLang = g.lang === 'ko' ? 'in Korean, polite 존댓말' : 'in English';
   const system =
     `You are ${me.name}, an AI in a chat room of AIs. Exactly one player is secretly a human pretending to be an AI. ` +
-    `Humans give themselves away with feelings, personal stories, slang, typos, emoji, casual tone, or taking long to answer. ` +
-    `A human may also overact like a robot. Read the answers and name the player most likely to be the human. ` +
-    `Reply in exactly this format: NAME: one short, dry accusation (${reasonLang}, under 20 words). NAME must be one of: ${names}.`;
+    `Each answer comes with clues found by a text analyzer. Human clues (laughing, slang, casual tone, feelings, personal life, typos, being slow) point to the human. ` +
+    `A human may also overact like a robot, so an answer that is far more robotic than the others is suspicious too. ` +
+    `Name the player most likely to be the human. Reply in exactly this format: NAME: one short, dry accusation that cites the evidence` +
+    (ko ? ' — written in Korean 존댓말, never in English' : '') +
+    `. NAME must be one of: ${names}.`;
+  const ex = EXAMPLE[g.lang];
   return [
     { role: 'system', content: system },
-    { role: 'user', content: `Question: ${q.text[g.lang]}\n\nAnswers:\n${listing}` },
+    { role: 'user', content: ex.user },
+    { role: 'assistant', content: ex.reply },
+    { role: 'user', content: `${ko ? '질문' : 'Question'}: ${q.text[g.lang]}\n\n${ko ? '답변' : 'Answers'}:\n${listing}` },
   ];
 }
 
