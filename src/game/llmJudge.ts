@@ -2,7 +2,7 @@ import type { ChatMessage, LlmClient } from '../llm/client';
 import { STRINGS, type Lang } from '../i18n';
 import type { Accusation, Answer, Game, PlayerId } from './engine';
 import type { Hit } from './humanness';
-import { alive, currentQuestion } from './engine';
+import { accusationLine, alive, currentQuestion } from './engine';
 import { shuffle, type Rng } from './rng';
 
 /** 분류기가 찾은 단서를 사람이 읽는 말로. 판단은 모델이 하되, 무엇을 볼지 알려준다. */
@@ -82,8 +82,21 @@ export function parseVerdict(g: Game, voter: PlayerId, raw: string): { target: P
   const name = g.players[best.id].name;
   let line = text.slice(best.at + name.length).replace(/^[\s*:：\-–—,.]+/, '');
   line = (line.split('\n').find((l) => l.trim()) ?? '').replace(/^["'“”]+|["'“”]+$/g, '').trim();
-  if (line.length > 140) line = `${line.slice(0, 137).trimEnd()}…`;
-  return { target: best.id, line };
+  return { target: best.id, line: tidyLine(line, g.lang) };
+}
+
+/** 이름 뒤에 붙은 조사·접속어를 떼고, 끊긴 문장은 마지막 완결 문장까지만 남긴다. 언어가 다르면 버린다. */
+export function tidyLine(raw: string, lang: Lang): string {
+  let line = raw.replace(/^(님[은는이가]|[은는가](?=\s|[가-힣"“]))\s*/, '').replace(/^because\s+/i, '').trim();
+  const hangul = /[가-힣]/.test(line);
+  if (lang === 'ko' ? !hangul : hangul) return '';
+  if (line.length > 140) line = line.slice(0, 140);
+  if (!/[.!?。…]$/.test(line)) {
+    const end = Math.max(line.lastIndexOf('.'), line.lastIndexOf('!'), line.lastIndexOf('?'));
+    line = end >= 8 ? line.slice(0, end + 1) : `${line.trimEnd()}…`;
+  }
+  if (lang === 'en') line = line.charAt(0).toUpperCase() + line.slice(1);
+  return line.length >= 4 ? line : '';
 }
 
 /** LLM 한 명의 판정. 실패하거나 이름을 못 고르면 대신 쓸 코드 판정(fallback)을 돌려준다. */
@@ -97,15 +110,15 @@ export async function llmAccusation(
 ): Promise<Accusation> {
   try {
     const raw = await llm.chat(judgePrompt(g, answers, fallback.accuser, rng), {
-      maxTokens: 60,
+      maxTokens: 90,
       temperature: 0.6,
       signal,
       timeoutMs: 12_000,
     });
     const v = parseVerdict(g, fallback.accuser, raw);
     if (!v) throw new Error(`이름 없음: ${raw}`);
-    const line = v.line.length >= 4 ? v.line : fallback.target === v.target ? fallback.line : '';
-    return { accuser: fallback.accuser, target: v.target, line: line || '…', byLlm: true };
+    const line = v.line || (fallback.target === v.target ? fallback.line : accusationLine(g, answers, v.target, rng));
+    return { accuser: fallback.accuser, target: v.target, line, byLlm: true };
   } catch (err) {
     if (signal?.aborted) throw err;
     console.warn(`${g.players[fallback.accuser].name}: LLM 판정 실패, 코드 판정 사용`, err);

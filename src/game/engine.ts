@@ -137,12 +137,13 @@ export function accuse(g: Game, answers: Answer[], rng: Rng): Accusation[] {
       if (!best || s > best.s) best = { id: p.id, s };
     }
     const target = best!.id;
-    out.push({ accuser: ai.id, target, line: accusationLine(g, answers, target, byId.get(target), rng) });
+    out.push({ accuser: ai.id, target, line: accusationLine(g, answers, target, rng, byId.get(target)) });
   }
   return out;
 }
 
-function accusationLine(g: Game, answers: Answer[], target: PlayerId, answer: Answer | undefined, rng: Rng): string {
+/** 분류기 근거로 쓴 고발 대사. */
+export function accusationLine(g: Game, answers: Answer[], target: PlayerId, rng: Rng, answer = answers.find((a) => a.playerId === target)): string {
   const lines = ACCUSE[g.lang];
   const n = g.players[target].name;
   if (g.deviants.includes(target) && rng() < 0.5) return fill(pick(lines.deviant!, rng), { n });

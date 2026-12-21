@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { LlmClient } from '../llm/client';
 import { accuse, newGame, scoreAnswer } from './engine';
-import { judgePrompt, llmAccusation, parseVerdict } from './llmJudge';
+import { judgePrompt, llmAccusation, parseVerdict, tidyLine } from './llmJudge';
 import { seededRng } from './rng';
 
 const g = newGame(seededRng(7), 'ko');
@@ -47,5 +47,21 @@ describe('LLM 판정', () => {
     expect(await llmAccusation(junk, g, answers, fallback, seededRng(1))).toEqual(fallback);
     const broken: LlmClient = { chat: async () => { throw new Error('timeout'); } };
     expect(await llmAccusation(broken, g, answers, fallback, seededRng(1))).toEqual(fallback);
+  });
+
+  it('대사를 다듬는다: 조사·because 제거, 끊긴 문장 정리, 다른 언어는 버림', () => {
+    expect(tidyLine('는 웃음과 줄임말을 썼습니다. 인간입', 'ko')).toBe('웃음과 줄임말을 썼습니다.');
+    expect(tidyLine('because they laughed', 'ko')).toBe('');
+    expect(tidyLine('because they laughed and hesitated', 'en')).toBe('They laughed and hesitated…');
+    expect(tidyLine('이 답변은 너무 인간적입니다.', 'ko')).toBe('이 답변은 너무 인간적입니다.');
+  });
+
+  it('대사가 쓸 수 없으면 지목은 유지하고 대사만 코드로 채운다', async () => {
+    const fallback = accuse(g, answers, seededRng(3))[0];
+    const en: LlmClient = { chat: async () => `${human.name}: because they laughed` };
+    const a = await llmAccusation(en, g, answers, fallback, seededRng(1));
+    expect(a.target).toBe(human.id);
+    expect(a.byLlm).toBe(true);
+    expect(a.line).toMatch(/[가-힣]/);
   });
 });
