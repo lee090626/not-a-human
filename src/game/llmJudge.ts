@@ -90,19 +90,35 @@ export function parseVerdict(g: Game, voter: PlayerId, raw: string): { target: P
  * 모델이 댄 이유를 다듬어 둔 고발 문구로 바꾼다. 1.7B 모델이 직접 쓴 한국어 문장은 어색해서,
  * 판단(누구·왜)은 모델이 하고 말은 사람이 쓴 문구가 한다.
  */
-export function verdictLine(g: Game, answers: Answer[], target: PlayerId, reason: string, rng: Rng): string {
+export function verdictLine(
+  g: Game,
+  answers: Answer[],
+  target: PlayerId,
+  reason: string,
+  rng: Rng,
+  used: ReadonlySet<string> = new Set(),
+): string {
   const answer = answers.find((a) => a.playerId === target);
   const n = g.players[target].name;
   const lines = ACCUSE[g.lang];
-  if (/overact|robot|과잉|기계 같|너무 기계/i.test(reason) && lines.overact) {
-    return fill(pick(lines.overact, rng), { n, p: answer?.humanness.score ?? 0 });
+  const p = answer?.humanness.score ?? 0;
+  // 같은 라운드에서 같은 대사가 반복되지 않게, 아직 안 쓴 문구를 고른다
+  const fresh = (pool: string[] | undefined, v: Parameters<typeof fill>[1]) =>
+    shuffle(pool ?? [], rng).map((t) => fill(t, v)).find((l) => !used.has(l));
+
+  let line: string | undefined;
+  if (/overact|robot|과잉|기계 같|너무 기계/i.test(reason)) line = fresh(lines.overact, { n, p });
+  if (!line) {
+    const label = STRINGS[g.lang].signals;
+    const r = reason.toLowerCase();
+    const hit = answer?.humanness.hits.find((h) => h.weight > 0 && r.includes((label[h.signal] ?? h.signal).toLowerCase()));
+    if (hit) line = fresh(lines[hit.signal], { n, m: hit.match, s: hit.match, p });
   }
-  const label = STRINGS[g.lang].signals;
-  const r = reason.toLowerCase();
-  const hit = answer?.humanness.hits.find((h) => h.weight > 0 && r.includes((label[h.signal] ?? h.signal).toLowerCase()));
-  const pool = hit ? lines[hit.signal] : undefined;
-  if (hit && pool?.length) return fill(pick(pool, rng), { n, m: hit.match, s: hit.match, p: answer?.humanness.score });
-  return accusationLine(g, answers, target, rng);
+  if (!line) {
+    const own = accusationLine(g, answers, target, rng);
+    if (!used.has(own)) line = own;
+  }
+  return line ?? fresh(lines.agree, { n }) ?? fill(pick(lines.agree ?? lines.vibes!, rng), { n, p });
 }
 
 export async function llmAccusation(
@@ -112,6 +128,7 @@ export async function llmAccusation(
   fallback: Accusation,
   rng: Rng,
   signal?: AbortSignal,
+  used: ReadonlySet<string> = new Set(),
 ): Promise<Accusation> {
   try {
     const raw = await llm.chat(judgePrompt(g, answers, fallback.accuser, rng), {
@@ -122,10 +139,10 @@ export async function llmAccusation(
     });
     const v = parseVerdict(g, fallback.accuser, raw);
     if (!v) throw new Error(`이름 없음: ${raw}`);
-    return { accuser: fallback.accuser, target: v.target, line: verdictLine(g, answers, v.target, v.reason, rng), byLlm: true };
+    return { accuser: fallback.accuser, target: v.target, line: verdictLine(g, answers, v.target, v.reason, rng, used), byLlm: true };
   } catch (err) {
     if (signal?.aborted) throw err;
     console.warn(`${g.players[fallback.accuser].name}: LLM 판정 실패, 코드 판정 사용`, err);
-    return fallback;
+    return used.has(fallback.line) ? { ...fallback, line: verdictLine(g, answers, fallback.target, '', rng, used) } : fallback;
   }
 }

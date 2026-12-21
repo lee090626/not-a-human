@@ -54,4 +54,10 @@ describe('LLM 판정', () => {
     expect(over).toContain(robot.name);
     expect(verdictLine(g, answers, human.id, '???', seededRng(1))).toContain(human.name);
   });
+
+  it('같은 라운드에서 같은 대사를 되풀이하지 않는다', () => {
+    const used = new Set<string>();
+    for (let i = 0; i < 5; i++) used.add(verdictLine(g, answers, human.id, '웃음', seededRng(i), used));
+    expect(used.size).toBe(5);
+  });
 });

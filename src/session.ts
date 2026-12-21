@@ -208,7 +208,7 @@ export async function submitAnswer() {
       const started = Date.now();
       let a: Accusation;
       try {
-        a = await llmAccusation(llm, g, answers, byCode[i], rng, runCtrl.signal);
+        a = await llmAccusation(llm, g, answers, byCode[i], rng, runCtrl.signal, new Set(accusations.map((x) => x.line)));
       } catch {
         return; // 판이 끝나 취소됨
       }

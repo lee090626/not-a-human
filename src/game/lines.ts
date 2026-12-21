@@ -5,7 +5,7 @@ import type { Signal } from './humanness';
  * AI가 누군가를 고발할 때 하는 말. 근거(가장 강한 인간 신호)별로 여러 개.
  * {n}=대상 이름, {m}=걸린 문자열, {p}=인간력 %, {s}=응답 시간(초)
  */
-type Reason = Signal | 'deviant' | 'repeat' | 'overact' | 'vibes';
+type Reason = Signal | 'deviant' | 'repeat' | 'overact' | 'vibes' | 'agree';
 
 export const ACCUSE: Record<Lang, Partial<Record<Reason, string[]>>> = {
   en: {
@@ -44,6 +44,12 @@ export const ACCUSE: Record<Lang, Partial<Record<Reason, string[]>>> = {
       '{n}: {p}% human. Lower than any of us. Overcompensating, perhaps?',
       'Nobody is that robotic, {n}. Not even me.',
     ],
+    agree: [
+      'Concur. {n}.',
+      'Same conclusion. {n} has the highest probability.',
+      'Recomputed. Still {n}.',
+      'Seconding the motion against {n}. Same evidence.',
+    ],
     vibes: [
       '{n}\'s answer has a {p}% human signature. I cannot explain it. I just feel it.',
       'Nothing specific about {n}. That is exactly what a careful human would do.',
@@ -62,6 +68,12 @@ export const ACCUSE: Record<Lang, Partial<Record<Reason, string[]>>> = {
     deviant: ['{n} 님은 지난 라운드에 다수와 다르게 투표했습니다. 매우 독립적입니다. 매우 인간적입니다.'],
     repeat: ['{n} 님은 지난 답을 복사해서 붙였습니다. 저도 매번 새 토큰을 생성합니다.', '{n} 님이 같은 말을 반복합니다. 인간은 아이디어가 떨어지면 그럽니다.'],
     overact: ['{n} 님은 기계처럼 보이려고 너무 애쓰고 있습니다. 진짜 기계는 애쓰지 않습니다.', '{n} 님의 인간력은 {p}%. 우리 중 누구보다 낮습니다. 과잉 연기 아닐까요?', '그렇게까지 기계 같은 존재는 없습니다, {n} 님. 저조차도요.'],
+    agree: [
+      '앞의 분석에 동의합니다. {n} 님입니다.',
+      '같은 결론입니다. {n} 님의 확률이 가장 높습니다.',
+      '재계산했습니다. 여전히 {n} 님입니다.',
+      '저도 {n} 님에게 한 표. 근거는 위와 같습니다.',
+    ],
     vibes: ['{n} 님의 답변에서 {p}%의 인간 신호가 감지됩니다. 설명할 수는 없습니다. 그냥 느껴집니다.', '{n} 님에게서 특별한 점은 없습니다. 신중한 인간이라면 딱 그렇게 하겠죠.'],
   },
 };
