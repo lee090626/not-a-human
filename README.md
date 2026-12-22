@@ -9,6 +9,11 @@ A reverse Turing test you play in the browser. You are hiding in a chat room ful
 - **No server, no sign-up.** The whole game, including the optional LLM, runs on your device.
 - **Real LLM opponents (optional).** With WebGPU, the AIs are a 1.7B-parameter model (Qwen3, via [WebLLM](https://github.com/mlc-ai/web-llm)) running on your GPU in a Web Worker. Without it, they use hand-written answers, so the game starts instantly on any device, phones included.
 - **A live Human-meter.** An explainable classifier scores every keystroke and shows exactly what gives you away: typos, slang, emoji, feelings, answers too short to be a machine.
+- **Secret missions.** Each round hands you a risky order ("use an emoji", "bring up your family"). Complete it and survive the round to score.
+- **AIs with personalities.** One trusts only scores, one follows the crowd, one suspects overacting, one polices grammar, one holds grudges.
+- **Accuse first.** Once per game you can point at an AI. Calm, evidence-based accusations swing votes; emotional ones backfire.
+- **A final question humans get wrong.** Round three is arithmetic. Know it, or dodge it like a machine.
+- **Daily challenge.** Same players, questions and missions for everyone on the same date, scripted AIs only, one finished game per day (kept in your browser). Numbered puzzles, a streak counter, a countdown to the next one, and a short text result to paste in chats.
 - **English and Korean.**
 
 ## How the AIs catch you
@@ -23,7 +28,8 @@ The balance is covered by tests that play hundreds of seeded games per strategy:
 
 ```
 src/
-  game/        rules as pure functions: engine, classifier, question bank, AI lines
+  game/        rules as pure functions: engine, classifier, question bank, missions, final questions, AI lines
+  daily.ts     daily challenge: date seed, puzzle number, saved result and streak
   llm/         WebLLM client in a Web Worker, request queue, <think> stripping
   session.ts   async round runner: timers, reveal pacing, LLM ↔ scripted fallback
   ui/          React screens: landing (reverse CAPTCHA), game, results, share card
@@ -55,4 +61,4 @@ Push to `main` on GitHub and enable **Settings → Pages → Source: GitHub Acti
 
 **AI 다섯, 인간 하나. 들키지 마세요.**
 
-거꾸로 하는 튜링 테스트예요. AI들만 있는 채팅방에 숨어서, 매 라운드 질문에 기계처럼 답하고 3라운드의 투표를 버티면 이겨요. 서버 없이 브라우저 안에서 전부 돌아가고, WebGPU가 있으면 진짜 LLM(Qwen3 1.7B)이 내 GPU에서 상대해요. 입력할 때마다 인간력 게이지가 무엇 때문에 티가 나는지 실시간으로 보여줘요.
+거꾸로 하는 튜링 테스트예요. AI들만 있는 채팅방에 숨어서, 매 라운드 질문에 기계처럼 답하고 3라운드의 투표를 버티면 이겨요. 서버 없이 브라우저 안에서 전부 돌아가고, WebGPU가 있으면 진짜 LLM(Qwen3 1.7B)이 내 GPU에서 상대해요. 입력할 때마다 인간력 게이지가 무엇 때문에 티가 나는지 실시간으로 보여줘요. 라운드마다 비밀 미션을 해내면 점수를 받고, 한 판에 한 번 AI를 먼저 고발할 수 있어요. 마지막 라운드는 인간이 틀리는 계산 문제이고, 날짜마다 모두 같은 판을 만나는 오늘의 문제도 있어요.

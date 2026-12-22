@@ -27,7 +27,7 @@ function wrap(ctx: CanvasRenderingContext2D, text: string, maxWidth: number, max
 }
 
 /** 결과를 1200×630(SNS 미리보기 비율) PNG로 그린다. */
-export async function renderShareCard(t: Strings, s: Summary, won: boolean, url: string, humanId: number): Promise<Blob> {
+export async function renderShareCard(t: Strings, s: Summary, won: boolean, url: string, humanId: number, daily: number | null): Promise<Blob> {
   const c = document.createElement('canvas');
   c.width = W;
   c.height = H;
@@ -37,7 +37,7 @@ export async function renderShareCard(t: Strings, s: Summary, won: boolean, url:
   const rank = t.rank(s.avgHumanness);
   const quote = s.mostHuman?.text ? `“${s.mostHuman.text}”` : '';
   // 글꼴이 글자 묶음별로 나뉘어 있어, 그릴 글자를 알려줘야 필요한 조각을 받는다.
-  const glyphs = [t.checkbox, title, rank, t.avgHuman, t.roundsSurvived, t.mostHuman, quote].join('');
+  const glyphs = [t.checkbox, title, rank, t.avgHuman, t.roundsSurvived, t.mostHuman, t.score, daily ? t.daily(daily) : '', t.points(s.score), quote].join('');
   await Promise.all([400, 600, 700].map((w) => document.fonts?.load(`${w} 32px 'IBM Plex Sans KR'`, glyphs))).catch(() => {});
 
   const text = (str: string, x: number, y: number, size: number, weight: number, color: string) => {
@@ -52,6 +52,11 @@ export async function renderShareCard(t: Strings, s: Summary, won: boolean, url:
   ctx.fillRect(16, 16, W - 32, 206);
   text(t.checkbox, 56, 84, 34, 400, '#ffffff');
   text(title, 54, 172, 80, 700, '#ffffff');
+  if (daily) {
+    ctx.textAlign = 'right';
+    text(t.daily(daily), W - 56, 84, 34, 400, '#ffffff');
+    ctx.textAlign = 'left';
+  }
 
   // 참가자 타일. 인간은 캡차에서 고른 타일처럼 줄이고 체크를 붙인다.
   const size = 178;
@@ -88,10 +93,13 @@ export async function renderShareCard(t: Strings, s: Summary, won: boolean, url:
 
   const left = 616;
   text(rank, left, 290, 42, 700, TEXT);
-  text(t.avgHuman, left, 340, 22, 400, MUTE);
-  text(`${s.avgHumanness}%`, left, 394, 54, 700, TEXT);
-  text(t.roundsSurvived, left + 270, 340, 22, 400, MUTE);
-  text(`${s.roundsSurvived}/3`, left + 270, 394, 54, 700, TEXT);
+  const stat = (x: number, label: string, value: string) => {
+    text(label, x, 338, 20, 400, MUTE);
+    text(value, x, 388, 46, 700, TEXT);
+  };
+  stat(left, t.score, t.points(s.score));
+  stat(left + 210, t.avgHuman, `${s.avgHumanness}%`);
+  stat(left + 400, t.roundsSurvived, `${s.roundsSurvived}/3`);
 
   // 가장 인간 같았던 답
   if (quote && s.mostHuman) {

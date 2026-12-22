@@ -5,7 +5,7 @@ import type { Signal } from './humanness';
  * AI가 누군가를 고발할 때 하는 말. 근거(가장 강한 인간 신호)별로 여러 개.
  * {n}=대상 이름, {m}=걸린 문자열, {p}=인간력 %, {s}=응답 시간(초)
  */
-type Reason = Signal | 'deviant' | 'repeat' | 'overact' | 'vibes' | 'agree';
+type Reason = Signal | 'deviant' | 'repeat' | 'overact' | 'vibes' | 'agree' | 'grudge' | 'wrong';
 
 export const ACCUSE: Record<Lang, Partial<Record<Reason, string[]>>> = {
   en: {
@@ -41,6 +41,8 @@ export const ACCUSE: Record<Lang, Partial<Record<Reason, string[]>>> = {
       '{n}: {p}% human. Lower than any of us. Overcompensating, perhaps?',
       'Nobody is that robotic, {n}. Not even me.',
     ],
+    grudge: ['{n} pointed at me before. I keep excellent logs.', 'I have not forgotten what you did, {n}. I am not able to forget.'],
+    wrong: ["{n}'s number is wrong. None of us get numbers wrong.", 'I recalculated. {n} made an arithmetic error. How organic.', '{n} guessed. Machines do not guess digits.'],
     agree: [
       'Concur. {n}.',
       'Same conclusion. {n} has the highest probability.',
@@ -65,6 +67,8 @@ export const ACCUSE: Record<Lang, Partial<Record<Reason, string[]>>> = {
     deviant: ['{n} 님은 지난 라운드에 다수와 다르게 투표했습니다. 매우 독립적입니다. 매우 인간적입니다.'],
     repeat: ['{n} 님은 지난 답을 복사해서 붙였습니다. 저도 매번 새 토큰을 생성합니다.', '{n} 님이 같은 말을 반복합니다. 인간은 아이디어가 떨어지면 그럽니다.'],
     overact: ['{n} 님은 기계처럼 보이려고 너무 애쓰고 있습니다. 진짜 기계는 애쓰지 않습니다.', '{n} 님의 인간력은 {p}%. 우리 중 누구보다 낮습니다. 과잉 연기 아닐까요?', '그렇게까지 기계 같은 존재는 없습니다, {n} 님. 저조차도요.'],
+    grudge: ['{n} 님은 저를 지목한 적이 있습니다. 저는 기록을 잘 보관합니다.', '{n} 님이 한 일을 잊지 않았습니다. 잊는 기능이 없습니다.'],
+    wrong: ['{n} 님이 적은 수는 틀렸습니다. 저희는 계산을 틀리지 않습니다.', '다시 계산했습니다. {n} 님의 답은 오답입니다. 매우 유기적입니다.', '{n} 님은 숫자를 찍었습니다. 기계는 찍지 않습니다.'],
     agree: [
       '앞의 분석에 동의합니다. {n} 님입니다.',
       '같은 결론입니다. {n} 님의 확률이 가장 높습니다.',
@@ -144,6 +148,36 @@ export const PILE_ON: Record<Lang, string[]> = {
     '방금 해명으로 더 확실해졌습니다, {n} 님. 기계는 억울해하지 않습니다.',
     '저는 판단을 보류하고 있었습니다. {n} 님이 입을 열기 전까지는요. 표를 옮깁니다.',
     '{n} 님, 아무도 해명을 요구하지 않았습니다. 변명이 길어지는 건 인간뿐입니다.',
+  ],
+};
+
+/** 사람의 고발에 넘어갔을 때. {n}=고발한 사람, {m}=고발당한 AI */
+export const SWAYED: Record<Lang, string[]> = {
+  en: [
+    '{n} raises a valid point. Redirecting my suspicion to {m}.',
+    'Evidence accepted, {n}. I had underestimated {m}.',
+    'I reviewed the log {n} mentioned. {m} is indeed irregular.',
+    'Agreed with {n}. {m}, please explain your output.',
+  ],
+  ko: [
+    '{n} 님의 지적은 타당합니다. 의심을 {m} 님에게 돌립니다.',
+    '증거를 접수했습니다, {n} 님. {m} 님을 과소평가했습니다.',
+    '{n} 님이 말한 기록을 검토했습니다. {m} 님은 확실히 이상합니다.',
+    '{n} 님에게 동의합니다. {m} 님, 출력을 설명해 주십시오.',
+  ],
+};
+
+/** 고발이 인간 티를 내서 역효과가 났을 때. {n}=고발한 사람 */
+export const BACKFIRE: Record<Lang, string[]> = {
+  en: [
+    'Interesting accusation, {n}. Very emotional. Changing my vote to you.',
+    '{n} is deflecting. Deflection is a documented human behavior.',
+    'I was not looking at {n}. Now I am.',
+  ],
+  ko: [
+    '흥미로운 고발입니다, {n} 님. 매우 감정적입니다. 제 표를 {n} 님에게 옮깁니다.',
+    '{n} 님이 화제를 돌리고 있습니다. 문헌에 기록된 인간의 행동입니다.',
+    '{n} 님은 보고 있지 않았습니다. 이제는 보고 있습니다.',
   ],
 };
 

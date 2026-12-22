@@ -5,6 +5,8 @@ export interface Question {
   text: Record<Lang, string>;
   /** LLM이 없을 때(또는 실패했을 때) AI들이 쓰는 답. 질문마다 AI 수(5)만큼 있다. */
   ai: Record<Lang, string[]>;
+  /** 마지막 라운드 계산 문제의 정답(쉼표 없이). 있으면 틀린 수를 적은 답이 의심받는다. */
+  answer?: string;
 }
 
 export const QUESTIONS: Question[] = [

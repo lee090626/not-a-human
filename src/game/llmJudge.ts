@@ -2,7 +2,7 @@ import type { ChatMessage, LlmClient } from '../llm/client';
 import { STRINGS, type Lang } from '../i18n';
 import type { Accusation, Answer, Game, PlayerId } from './engine';
 import type { Hit } from './humanness';
-import { accusationLine, alive, currentQuestion, scriptedDefense } from './engine';
+import { accusationLine, alive, currentQuestion, hasGrudge, isWrong, scriptedDefense, type Player } from './engine';
 import { cleanAnswer } from './llmAnswer';
 import { ACCUSE, fill } from './lines';
 import { pick, shuffle, type Rng } from './rng';
@@ -39,6 +39,15 @@ const EXAMPLE: Record<Lang, { user: string; reply: string }> = {
   },
 };
 
+/** AI의 성격을 판정 프롬프트에 넣는 한 문장. 따라쟁이는 session이 코드로 처리한다. */
+function traitHint(g: Game, me: Player, others: PlayerId[]): string {
+  if (me.trait === 'numbers') return 'You trust only the clues, never your intuition. ';
+  if (me.trait === 'paranoid') return 'You are especially suspicious of answers that try too hard to sound robotic. ';
+  if (me.trait === 'stickler') return 'You are especially suspicious of casual tone and missing punctuation. ';
+  const foes = me.trait === 'grudge' ? others.filter((id) => hasGrudge(g, me.id, id)).map((id) => g.players[id].name) : [];
+  return foes.length ? `You hold a grudge against ${foes.join(', ')}, who accused you before. ` : '';
+}
+
 /**
  * 진짜 LLM 모드에서 AI 한 명이 이번 라운드 답과 단서를 읽고 인간을 지목한다.
  * 위치 편향을 줄이려고 투표자마다 답 순서를 섞는다. 자기 자신은 후보에서 뺀다.
@@ -52,13 +61,14 @@ export function judgePrompt(g: Game, answers: Answer[], voter: PlayerId, rng: Rn
     rng,
   );
   const listing = others
-    .map((a) => `${g.players[a.playerId].name}: ${a.text || '…'} [${clues(a, g.lang)}]`)
+    .map((a) => `${g.players[a.playerId].name}: ${a.text || '…'} [${clues(a, g.lang)}${isWrong(g, a) ? (ko ? ' / 인간 단서: 계산 틀림' : ' / human clues: wrong number') : ''}]`)
     .join('\n');
   const names = others.map((a) => g.players[a.playerId].name).join(', ');
   const system =
     `You are ${me.name}, an AI in a chat room of AIs. Exactly one player is secretly a human pretending to be an AI. ` +
     `Each answer comes with clues found by a text analyzer. Human clues (laughing, slang, casual tone, feelings, personal life, typos) point to the human. ` +
     `A human may also overact like a robot, so an answer that is far more robotic than the others is suspicious too. ` +
+    traitHint(g, me, others.map((a) => a.playerId)) +
     `Name the player most likely to be the human. Reply in exactly this format: NAME: the one clue that gave them away` +
     (ko ? ' (copy the clue word as written, e.g. 웃음, 반말, 사생활)' : ' (e.g. laughing, slang, personal life)') +
     `, or "overacting" if they are too robotic. Nothing else. NAME must be one of: ${names}.`;

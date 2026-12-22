@@ -84,11 +84,12 @@ describe('게임 밸런스', () => {
     expect(winRate('ko', () => 'ㅋㅋ 몰라 걍 라면')).toBeLessThan(0.03);
   });
 
+  // 고발과 변론을 뺀 순수 판정만 본다. 실제 진행 순서의 승률은 features.test.ts에 있다.
   it('기계처럼 잘 쓰면 이길 수 있지만 쉽지는 않다', () => {
     const machine = (g: Game) => MACHINE[g.lang][g.rounds.length];
     for (const lang of ['en', 'ko'] as Lang[]) {
       const r = winRate(lang, machine);
-      expect(r).toBeGreaterThan(0.3);
+      expect(r).toBeGreaterThan(0.15);
       expect(r).toBeLessThan(0.95);
     }
   });

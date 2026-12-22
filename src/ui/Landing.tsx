@@ -1,7 +1,31 @@
-import { useState } from 'react';
-import { STRINGS } from '../i18n';
-import { canUseLlm, enableLlm, setLang, startGame, useApp } from '../session';
+import { useEffect, useState } from 'react';
+import { STRINGS, type Strings } from '../i18n';
+import { currentStreak, dailyNumber, loadDaily, today, untilTomorrow } from '../daily';
+import { canUseLlm, enableLlm, setLang, startDaily, startGame, useApp } from '../session';
 import { Check, Face } from './common';
+
+/** 오늘의 문제 버튼. 켜 둔 채 자정이 지나면 새 문제로 바뀐다. */
+function DailyButton({ t, disabled }: { t: Strings; disabled: boolean }) {
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const timer = setInterval(() => setNow(new Date()), 1000);
+    return () => clearInterval(timer);
+  }, []);
+  const date = today(now);
+  const done = loadDaily(date);
+  const streak = currentStreak(date);
+  return (
+    <button onClick={startDaily} disabled={!!done || disabled} className="mt-1 w-full border border-line px-4 py-3 text-left enabled:hover:border-task">
+      <span className="flex items-baseline justify-between gap-3 font-semibold">
+        <span className={done ? '' : 'text-task'}>{t.daily(dailyNumber(date))}</span>
+        {streak > 0 && <span className="shrink-0 text-sm text-machine">{t.streak(streak)}</span>}
+      </span>
+      <span className="block text-sm tabular-nums text-mute">
+        {done ? t.dailyDone(done.score, untilTomorrow(now)) : streak > 0 ? t.streakKeep(streak + 1) : t.dailyHint}
+      </span>
+    </button>
+  );
+}
 
 export function Landing() {
   const app = useApp();
@@ -63,6 +87,7 @@ export function Landing() {
               <span className="block text-sm text-mute">{t.checkboxHint}</span>
             </span>
           </button>
+          <DailyButton t={t} disabled={checked} />
         </div>
 
         <div className="mx-auto w-full max-w-[27rem] lg:mx-0 lg:max-w-lg">
@@ -73,6 +98,7 @@ export function Landing() {
               [t.how1t, t.how1],
               [t.how2t, t.how2],
               [t.how3t, t.how3],
+              [t.how4t, t.how4],
             ].map(([title, body]) => (
               <div key={title}>
                 <dt className="font-semibold">{title}</dt>

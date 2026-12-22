@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { alive, ANSWER_SECONDS, DEFENSE_SECONDS, currentQuestion, outcome, ROUNDS, type Accusation, type Answer, type Game as GameT, type PlayerId } from '../game/engine';
+import { ACCUSE_SECONDS, alive, ANSWER_SECONDS, DEFENSE_SECONDS, currentQuestion, missionMet, missionPoints, outcome, ROUNDS, type Accusation, type Answer, type Game as GameT, type PlayerId } from '../game/engine';
+import { dailyNumber } from '../daily';
 import { analyze } from '../game/humanness';
 import { CAUGHT, FAREWELL } from '../game/lines';
 import { STRINGS, type Strings } from '../i18n';
-import { canUseLlm, continueGame, enableLlm, quit, setDraft, submitAnswer, submitDefense, useApp, vote, type AppState } from '../session';
-import { Avatar, CheckBadge, Dots, Face, MeterBar, SignalChips, meterColor } from './common';
+import { canUseLlm, continueGame, enableLlm, quit, setDraft, skipAccusation, submitAccusation, submitAnswer, submitDefense, useApp, vote, type AppState } from '../session';
+import { Avatar, Check, CheckBadge, Dots, Face, MeterBar, SignalChips, meterColor } from './common';
 import { Over } from './Over';
 
 export function Game() {
@@ -14,14 +15,14 @@ export function Game() {
   const phase = app.phase!;
   const [choice, setChoice] = useState<PlayerId | null>(null);
   const board = useRef<HTMLElement>(null);
-  const voting = phase.kind === 'voting';
-  // 지목과 변론을 따라 내려온 화면을, 투표할 답변이 보이게 다시 올린다.
+  const choosing = phase.kind === 'voting' || phase.kind === 'accuse' ? phase.kind : null;
+  // 지목과 변론을 따라 내려온 화면을, 고를 답변이 보이게 다시 올린다.
   useEffect(() => {
-    if (!voting) return;
+    if (!choosing) return;
     setChoice(null);
     const calm = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     board.current?.scrollIntoView?.({ behavior: calm ? 'auto' : 'smooth', block: 'start' });
-  }, [voting]);
+  }, [choosing]);
   if (phase.kind === 'over') return <Over app={app} />;
 
   // 결과 단계에서는 이미 이번 라운드가 기록돼 있으므로 질문은 마지막 라운드 것을 쓴다.
@@ -40,7 +41,7 @@ export function Game() {
                 {t.round} {roundIdx + 1} {t.of} {ROUNDS}
               </div>
               <h2 className="mt-0.5 text-2xl font-bold leading-snug sm:text-[1.75rem]">{question.text[app.lang]}</h2>
-              {roundIdx > 0 && phase.kind === 'answering' && <p className="mt-2 text-sm">{t.learning}</p>}
+              {roundIdx > 0 && phase.kind === 'answering' && <p className="mt-2 text-sm">{question.answer ? t.finalRound : t.learning}</p>}
             </div>
             {phase.kind === 'answering' ? <Roster app={app} t={t} /> : <Answers app={app} t={t} choice={choice} onChoose={setChoice} />}
           </section>
@@ -56,7 +57,23 @@ export function Game() {
             total={ANSWER_SECONDS}
             placeholder={t.answerPlaceholder}
             send={t.send}
+            mission
             onSubmit={submitAnswer}
+          />
+        )}
+        {phase.kind === 'accuse' && (
+          <InputBox
+            key="accuse"
+            app={app}
+            t={t}
+            deadline={phase.deadline}
+            total={ACCUSE_SECONDS}
+            title={t.accuseTitle}
+            placeholder={choice === null ? t.accusePick : t.accuseWhy(g.players[choice].name)}
+            send={t.accuse}
+            onSubmit={() => choice !== null && submitAccusation(choice)}
+            blocked={choice === null}
+            onSkip={skipAccusation}
           />
         )}
         {phase.kind === 'defense' && (
@@ -71,6 +88,7 @@ export function Game() {
             send={t.defend}
             onSubmit={submitDefense}
             allowEmpty
+            alarm
           />
         )}
         {phase.kind === 'revealing' && phase.shown === 0 && (
@@ -113,13 +131,14 @@ function Header({ app, t }: { app: AppState; t: Strings }) {
         </div>
       </div>
       <div className="flex items-center gap-1 text-right text-sm">
-        {m.state === 'off' && canUseLlm() && (
+        {!g.daily && m.state === 'off' && canUseLlm() && (
           <button className="px-2 py-2 text-task underline underline-offset-4 hover:text-task-deep" onClick={enableLlm}>
             {t.brainOffer}
           </button>
         )}
         {m.state === 'loading' && <span className="px-2 tabular-nums text-mute">{t.brainLoading(Math.round(m.progress * 100))}</span>}
-        {m.state === 'ready' && <span className="px-2 font-semibold text-machine">{t.brainReady}</span>}
+        {g.daily && <span className="px-2 font-semibold">{t.daily(dailyNumber(g.daily))}</span>}
+        {!g.daily && m.state === 'ready' && <span className="px-2 font-semibold text-machine">{t.brainReady}</span>}
         {m.state === 'failed' && (
           <span className="px-2 text-warn" title={m.message}>
             {t.brainFailed}
@@ -150,6 +169,7 @@ function Roster({ app, t }: { app: AppState; t: Strings }) {
               <span className="font-semibold">{p.name}</span>
               <span className={done ? 'text-task' : 'text-mute'}>{p.isHuman ? t.you : done ? t.answered : <Dots />}</span>
             </div>
+            {p.trait && <div className="px-1 text-xs leading-snug text-mute">{t.traits[p.trait]}</div>}
           </div>
         );
       })}
@@ -167,6 +187,10 @@ function InputBox({
   send,
   onSubmit,
   allowEmpty,
+  alarm,
+  blocked,
+  onSkip,
+  mission,
 }: {
   app: AppState;
   t: Strings;
@@ -177,6 +201,13 @@ function InputBox({
   send: string;
   onSubmit: () => void;
   allowEmpty?: boolean;
+  /** 내가 몰린 상황이라 제목을 붉게 흔든다 */
+  alarm?: boolean;
+  /** 글을 써도 아직 보낼 수 없음(고발 상대를 안 고름) */
+  blocked?: boolean;
+  onSkip?: () => void;
+  /** 비밀 미션과 달성 여부를 보여준다 */
+  mission?: boolean;
 }) {
   const [now, setNow] = useState(Date.now());
   useEffect(() => {
@@ -185,7 +216,9 @@ function InputBox({
   }, []);
   const left = Math.max(0, deadline - now);
   const frac = left / (total * 1000);
-  const canSend = allowEmpty || !!app.draft.trim();
+  const canSend = !blocked && (allowEmpty || !!app.draft.trim());
+  const order = mission ? app.game!.missions[app.game!.rounds.length] : null;
+  const met = !!order && missionMet(app.game!, app.draft);
   const live = useMemo(() => (app.draft.trim() ? analyze(app.draft, app.lang) : null), [app.draft, app.lang]);
   const ref = useRef<HTMLTextAreaElement>(null);
   useEffect(() => ref.current?.focus(), []);
@@ -195,7 +228,27 @@ function InputBox({
       <div className="-mx-4 h-1.5 bg-page">
         <div className="h-full" style={{ width: `${frac * 100}%`, background: frac < 0.3 ? 'var(--color-human)' : 'var(--color-task)' }} />
       </div>
-      {title && <div className="shake mt-3 text-lg font-semibold leading-snug text-human">{title}</div>}
+      {title && (
+        <div className="mt-3 flex items-start justify-between gap-3">
+          <div className={`text-lg font-semibold leading-snug ${alarm ? 'shake text-human' : ''}`}>{title}</div>
+          {onSkip && (
+            <button onClick={onSkip} className="-my-1 shrink-0 py-1.5 text-sm text-task underline underline-offset-4 hover:text-task-deep">
+              {t.skip}
+            </button>
+          )}
+        </div>
+      )}
+      {order && (
+        <div className="mt-3 flex items-start gap-2.5 leading-snug">
+          <span className={`grid size-5 shrink-0 place-items-center rounded-box border-2 ${met ? 'border-machine bg-machine text-white' : 'border-mute'}`}>
+            {met && <Check className="pop size-4" />}
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="text-mute">{t.mission}</span> <span className="font-semibold">{order.text[app.lang]}</span>
+          </span>
+          <span className={`shrink-0 font-semibold tabular-nums ${met ? 'text-machine' : 'text-mute'}`}>{t.points(order.points)}</span>
+        </div>
+      )}
       <div className="mb-1.5 mt-3 flex items-baseline gap-2 tabular-nums">
         <span className="text-sm font-semibold">{t.humanMeter}</span>
         <span className="font-bold" style={{ color: live ? meterColor(live.score) : 'var(--color-mute)' }}>
@@ -242,10 +295,10 @@ function Answers({ app, t, choice, onChoose }: { app: AppState; t: Strings; choi
   const g = app.game!;
   const phase = app.phase!;
   const shown = phase.kind === 'revealing' ? phase.shown : app.answers.length;
-  const voting = phase.kind === 'voting';
+  const choosing = phase.kind === 'voting' || phase.kind === 'accuse';
   // 고발은 한 줄씩 공개되므로, 지금까지 보여준 고발만 센다.
   const accShown = phase.kind === 'accusing' ? phase.shown : app.accusations.length;
-  const list = voting || phase.kind === 'result' ? app.finalAccusations : app.accusations.slice(0, accShown);
+  const list = phase.kind === 'accusing' ? app.accusations.slice(0, accShown) : app.finalAccusations;
   const accusedCount = (id: PlayerId) => list.filter((a) => a.target === id).length;
   const follow = useFollow(phase.kind === 'revealing' ? shown : 0);
 
@@ -258,8 +311,8 @@ function Answers({ app, t, choice, onChoose }: { app: AppState; t: Strings; choi
           g={g}
           t={t}
           accused={phase.kind === 'revealing' ? 0 : accusedCount(a.playerId)}
-          onChoose={voting && a.playerId !== g.humanId ? () => onChoose(a.playerId) : undefined}
-          picked={(voting ? choice : app.myVote) === a.playerId}
+          onChoose={choosing && a.playerId !== g.humanId ? () => onChoose(a.playerId) : undefined}
+          picked={(choosing ? choice : app.myVote) === a.playerId}
         />
       ))}
     </div>
@@ -280,6 +333,7 @@ function AnswerCard(p: { a: Answer; g: GameT; t: Strings; accused: number; onCho
         <span className="flex items-baseline gap-2">
           <span className="font-bold">{player.name}</span>
           {mine && <span className="text-sm text-mute">{t.you}</span>}
+          {player.trait && <span className="hidden text-sm text-mute sm:inline">{t.traits[player.trait]}</span>}
           {p.accused > 0 && <span className="pop text-sm font-semibold text-human">{t.accusedBy(p.accused)}</span>}
           <span className="ml-auto font-bold tabular-nums" style={{ color: meterColor(a.humanness.score) }}>
             {a.humanness.score}%
@@ -316,7 +370,10 @@ function Accusations({ app, t }: { app: AppState; t: Strings }) {
   const g = app.game!;
   const phase = app.phase!;
   const shown = phase.kind === 'accusing' ? phase.shown : app.accusations.length;
-  const follow = useFollow(phase.kind === 'accusing' ? shown : 0);
+  // 새 발언이 나올 때마다 따라 내려간다. 답변을 고르는 단계에서는 화면을 건드리지 않는다.
+  const step = 'shown' in phase ? phase.shown + 1 : 1;
+  const steps = ['accusing', 'swaying', 'aiDefense', 'aiReconsidering', 'defense', 'reconsidering'];
+  const follow = useFollow(phase.kind === 'accusing' ? shown : steps.indexOf(phase.kind) > 0 ? steps.indexOf(phase.kind) * 100 + step : 0);
   const judging = phase.kind === 'accusing' ? phase.judging : undefined;
   if (!shown && judging === undefined) return null;
   return (
@@ -326,6 +383,18 @@ function Accusations({ app, t }: { app: AppState; t: Strings }) {
         {app.accusations.slice(0, shown).map((a) => (
           <Remark key={a.accuser} g={g} t={t} who={a.accuser} target={a.target} line={a.line} byLlm={a.byLlm} />
         ))}
+        {app.myAccusation && (
+          <div className="space-y-2">
+            <Remark g={g} t={t} who={g.humanId} target={app.myAccusation.target} line={app.myAccusation.line} strong />
+            <Reconsider
+              g={g}
+              t={t}
+              title={t.swayed}
+              changed={app.swayed.slice(0, phase.kind === 'swaying' ? phase.shown : undefined)}
+              pending={phase.kind === 'swaying'}
+            />
+          </div>
+        )}
         {app.aiDefense && <Remark g={g} t={t} who={app.aiDefense.speaker} note={t.defendsSelf} line={app.aiDefense.line} byLlm={app.aiDefense.byLlm} strong />}
         {app.aiDefense && <AiReconsider app={app} t={t} />}
         {phase.kind === 'aiDefense' && phase.line === null && <Pending g={g} who={phase.speaker} text={t.aiDefenseWriting} />}
@@ -375,10 +444,10 @@ function Pending({ g, who, text }: { g: GameT; who: PlayerId; text: string }) {
 }
 
 /** 변론을 듣고 지목을 바꾼 AI들. AI 변론과 사람 변론이 같은 목록을 쓴다. */
-function Reconsider({ g, t, changed, pending }: { g: GameT; t: Strings; changed: Accusation[]; pending: boolean }) {
+function Reconsider({ g, t, title = t.reconsider, changed, pending }: { g: GameT; t: Strings; title?: string; changed: Accusation[]; pending: boolean }) {
   return (
     <>
-      <h3 className="pt-3 font-semibold">{t.reconsider}</h3>
+      <h3 className="pt-3 font-semibold">{title}</h3>
       {changed.map((a) => (
         <Remark key={a.accuser} g={g} t={t} who={a.accuser} target={a.target} line={a.line} />
       ))}
@@ -426,6 +495,7 @@ function RoundResult({ app, t }: { app: AppState; t: Strings }) {
     return pool[(round.eliminated + g.rounds.length) % pool.length];
   }, [caught, g.lang, round.eliminated, g.rounds.length]);
   const final = outcome(g) !== 'playing';
+  const earned = missionPoints(g, g.rounds.length - 1);
 
   return (
     <div className="fixed inset-0 z-20 grid place-items-center overflow-y-auto bg-text/60 p-4" role="dialog" aria-modal="true">
@@ -450,7 +520,13 @@ function RoundResult({ app, t }: { app: AppState; t: Strings }) {
         </div>
         <div className="px-3 pb-2 pt-4">
           <p className="leading-relaxed">“{quote}”</p>
-          <div className="mt-4 space-y-2 border-t border-line pt-4">
+          <p className="mt-3 flex items-baseline justify-between gap-3 border-t border-line pt-3">
+            <span>
+              <span className="text-mute">{t.mission}</span> {g.missions[g.rounds.length - 1].text[app.lang]}
+            </span>
+            <span className={`shrink-0 font-semibold ${earned ? 'text-machine' : 'text-mute'}`}>{earned ? `+${t.points(earned)}` : t.missionFailed}</span>
+          </p>
+          <div className="mt-3 space-y-2 border-t border-line pt-4">
             {round.tally.map((x) => (
               <div key={x.target} className="flex items-center gap-2.5 text-sm">
                 <Avatar p={g.players[x.target]} size={24} />
