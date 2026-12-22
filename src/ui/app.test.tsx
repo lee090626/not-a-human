@@ -17,6 +17,8 @@ async function playRound(answer: string) {
   // AI 답변 대기 + 공개 + 고발 연출이 끝날 때까지
   for (let i = 0; i < 90 && getState().phase?.kind !== 'voting'; i++) await advance(1000);
   expect(getState().phase?.kind).toBe('voting');
+  // 변론은 한 라운드에 한 명만: AI 아니면 나
+  expect((getState().aiDefense !== null) !== (getState().defense !== null)).toBe(true);
   const g = getState().game!;
   const target = getState().accusations.find((a) => a.target !== g.humanId)?.target ?? g.players.find((p) => p.alive && !p.isHuman)!.id;
   fireEvent.click(screen.getAllByText(g.players[target].name).map((el) => el.closest('button')).find(Boolean)!);

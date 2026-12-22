@@ -28,7 +28,7 @@ export const MODEL_ID = 'Qwen3-1.7B-q4f16_1-MLC';
 
 /**
  * 한 라운드의 진행 단계. 화면은 이 값만 보고 그린다.
- * answering → revealing → accusing → (AI가 고발당했으면 aiDefense → aiReconsidering) → (사람이 고발당하면 defense → reconsidering) → voting → result → (다음 라운드 answering | over)
+ * answering → revealing → accusing → (최다 고발이 AI면 aiDefense → aiReconsidering, 사람이면 defense → reconsidering) → voting → result → (다음 라운드 answering | over)
  */
 export type Phase =
   | { kind: 'answering'; startedAt: number; deadline: number }
@@ -60,15 +60,15 @@ export interface AppState {
   aiDone: PlayerId[];
   /** 처음 나온 고발. 고발 카드는 이것을 그대로 보여준다. */
   accusations: Accusation[];
-  /** 고발당한 AI의 변론(고발당한 AI가 있을 때만). 다음 단계에서도 계속 보인다. */
+  /** AI의 변론(가장 많이 고발당한 참가자가 AI일 때만). 다음 단계에서도 계속 보인다. */
   aiDefense: { speaker: PlayerId; line: string; byLlm: boolean } | null;
   /** AI 변론을 듣고 마음을 바꾼 AI들의 새 고발 */
   aiReactions: Accusation[];
-  /** 내 변론(고발당해서 해명했을 때만) */
+  /** 내 변론(내가 가장 많이 고발당했을 때만) */
   defense: string | null;
   /** 변론을 듣고 마음을 바꾼 AI들의 새 고발 */
   reactions: Accusation[];
-  /** AI 재심과 사람 변론까지 반영한 최종 고발. 투표에 쓴다. */
+  /** 변론 뒤 재심까지 반영한 최종 고발. 투표에 쓴다. */
   finalAccusations: Accusation[];
   myVote: PlayerId | null;
   model: ModelStatus;
@@ -251,9 +251,16 @@ export async function submitAnswer() {
   }
   await sleep(700);
   if (id !== run) return;
-  // 가장 많이 고발당한 AI가 한 줄로 변론한다. 사람 변론 차례 전에 보여줘서 사람도 그 말을 보고 해명한다.
+  // 가장 많이 고발당한 한 명만 변론한다. AI 변론 뒤 표가 사람에게 옮겨와도 사람 차례는 따로 없다.
   let accusations = state.accusations;
   const speaker = pickDefender(g, state.accusations, rng);
+  if (speaker === g.humanId) {
+    // 시간이 다 되면 쓴 데까지(없으면 빈 변론) 제출된다.
+    const deadline = Date.now() + DEFENSE_SECONDS * 1000;
+    patch({ finalAccusations: accusations, draft: '', phase: { kind: 'defense', deadline } });
+    timer = setTimeout(() => id === run && submitDefense(), DEFENSE_SECONDS * 1000);
+    return;
+  }
   if (speaker !== null) {
     patch({ phase: { kind: 'aiDefense', speaker, line: null } });
     const { line, byLlm } = await aiDefense(llm, g, speaker, state.accusations, rng, runCtrl.signal);
@@ -272,13 +279,6 @@ export async function submitAnswer() {
     await sleep(changed.length ? 900 : 1600);
     if (id !== run) return;
     accusations = revised;
-  }
-  if (accusations.some((a) => a.target === g.humanId)) {
-    // 지목당했다: 한 줄 변론 기회. 시간이 다 되면 쓴 데까지(없으면 빈 변론) 제출된다.
-    const deadline = Date.now() + DEFENSE_SECONDS * 1000;
-    patch({ finalAccusations: accusations, draft: '', phase: { kind: 'defense', deadline } });
-    timer = setTimeout(() => id === run && submitDefense(), DEFENSE_SECONDS * 1000);
-    return;
   }
   patch({ finalAccusations: accusations, phase: { kind: 'voting' } });
 }

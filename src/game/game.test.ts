@@ -253,19 +253,19 @@ describe('고발 대사', () => {
   });
 });
 
-describe('AI 변론 상대', () => {
-  it('가장 많이 고발당한 AI를 고르고, 사람은 고르지 않는다', () => {
+describe('변론할 사람', () => {
+  it('사람이든 AI든 가장 많이 고발당한 한 명을 고른다', () => {
     const g = newGame(seededRng(9), 'ko');
     const [a, b, c] = g.players.filter((p) => !p.isHuman);
     const human = g.players[g.humanId];
     const acc = (accuser: number, target: number) => ({ accuser, target, line: '' });
     const accusations = [acc(a.id, human.id), acc(b.id, human.id), acc(c.id, human.id), acc(human.id, b.id), acc(a.id, b.id), acc(c.id, a.id)];
-    expect(pickDefender(g, accusations, seededRng(1))).toBe(b.id);
-    expect(pickDefender(g, [acc(a.id, human.id)], seededRng(1))).toBeNull();
+    expect(pickDefender(g, accusations, seededRng(1))).toBe(human.id);
+    expect(pickDefender(g, accusations.slice(2), seededRng(1))).toBe(b.id);
     expect(pickDefender(g, [], seededRng(1))).toBeNull();
   });
 
-  it('동점이면 고발당한 AI 중 하나를 고른다', () => {
+  it('동점이면 그중 하나를 고른다', () => {
     const g = newGame(seededRng(9), 'ko');
     const [a, b, c] = g.players.filter((p) => !p.isHuman);
     const accusations = [

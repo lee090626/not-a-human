@@ -121,11 +121,11 @@ export function scriptedAnswer(g: Game, id: PlayerId, rng: Rng): { text: string;
   return { text: q.ai[g.lang][p.voice % q.ai[g.lang].length], ms: 700 + Math.round(rng() * 2600) };
 }
 
-/** 가장 많이 고발당한 살아 있는 AI가 변론한다(동점은 무작위). 고발당한 AI가 없으면 null. 사람은 고르지 않는다. */
+/** 한 라운드에 변론은 한 명만 한다: 사람이든 AI든 가장 많이 고발당한 참가자(동점은 무작위). 고발이 없으면 null. */
 export function pickDefender(g: Game, accusations: Accusation[], rng: Rng): PlayerId | null {
   const counts = new Map<PlayerId, number>();
   for (const a of accusations) counts.set(a.target, (counts.get(a.target) ?? 0) + 1);
-  const candidates = alive(g).filter((p) => !p.isHuman && counts.has(p.id));
+  const candidates = alive(g).filter((p) => counts.has(p.id));
   if (!candidates.length) return null;
   const top = Math.max(...candidates.map((p) => counts.get(p.id)!));
   return pick(candidates.filter((p) => counts.get(p.id) === top), rng).id;
