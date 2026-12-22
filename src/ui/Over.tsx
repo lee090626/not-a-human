@@ -105,7 +105,7 @@ export function Over({ app }: { app: AppState }) {
             <div className="text-sm text-mute">{q.text[app.lang]}</div>
             <div className="mt-1 flex items-baseline justify-between gap-4">
               <p className={`text-lg leading-relaxed ${a.text ? '' : 'text-mute'}`}>{a.text || t.timeUp}</p>
-              <span className="text-lg font-bold tabular-nums" style={{ color: meterColor(a.humanness.score) }}>
+              <span className="shrink-0 text-lg font-bold tabular-nums" style={{ color: meterColor(a.humanness.score) }}>
                 {a.humanness.score}%
               </span>
             </div>
