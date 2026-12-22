@@ -19,10 +19,10 @@ async function playRound(answer: string) {
   expect(getState().phase?.kind).toBe('voting');
   const g = getState().game!;
   const target = getState().accusations.find((a) => a.target !== g.humanId)?.target ?? g.players.find((p) => p.alive && !p.isHuman)!.id;
-  fireEvent.click(screen.getByText(g.players[target].name, { selector: 'span.font-mono.text-sm.font-bold' }).closest('button')!);
+  fireEvent.click(screen.getAllByText(g.players[target].name).map((el) => el.closest('button')).find(Boolean)!);
   expect(getState().phase?.kind).toBe('result');
   await advance(100);
-  fireEvent.click(screen.getByRole('button', { name: /Continue|계속|→/ }));
+  fireEvent.click(screen.getByRole('button', { name: /Continue|See result/ }));
   await advance(100);
 }
 
@@ -48,7 +48,7 @@ describe('화면 흐름', () => {
     for (let r = 0; r < 3 && getState().phase?.kind !== 'over'; r++) await playRound('lol idk 😂');
     expect(getState().phase?.kind).toBe('over');
     expect(screen.getByRole('button', { name: /Play again/ })).toBeTruthy();
-    expect(screen.getAllByText(/HUMAN/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Human').length).toBeGreaterThan(0);
   });
 
   it('답을 안 쓰고 시간이 지나면 빈 답으로 자동 제출된다', async () => {

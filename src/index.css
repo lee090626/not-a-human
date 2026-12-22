@@ -1,49 +1,110 @@
 @import 'tailwindcss';
 
+/* 사진 고르기 캡차에서 가져온 모양: 파란 과제 머리말, 흰 종이, 각진 타일, 체크 표시. */
 @theme {
-  --font-sans: 'Inter', 'Pretendard Variable', Pretendard, -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
-  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
-  --color-ink: #07080b;
-  --color-panel: #0f1117;
-  --color-line: #1f2330;
-  --color-mute: #8a90a2;
-  --color-machine: #6cf5b0;
-  --color-human: #ff4d5e;
-  --color-warn: #ffc24d;
+  --font-sans: 'IBM Plex Sans KR', 'Apple SD Gothic Neo', 'Malgun Gothic', system-ui, sans-serif;
+  --color-page: #e4e8ef;
+  --color-sheet: #ffffff;
+  --color-text: #1a2233;
+  --color-mute: #576175;
+  --color-line: #c9d0dc;
+  --color-task: #2152e0;
+  --color-task-deep: #173fb5;
+  --color-machine: #0b7549;
+  --color-warn: #8f5600;
+  --color-human: #cb2138;
+  --radius-box: 3px;
 }
 
 html,
 body {
-  background: var(--color-ink);
-  color: #e8eaf0;
+  background: var(--color-page);
+  color: var(--color-text);
+  color-scheme: light;
   -webkit-font-smoothing: antialiased;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
 }
 
-/* 은은한 스캔라인 + 그리드 배경 */
-.bg-grid {
-  background-image:
-    linear-gradient(rgba(108, 245, 176, 0.04) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(108, 245, 176, 0.04) 1px, transparent 1px);
-  background-size: 32px 32px;
+@layer base {
+  button:not(:disabled) {
+    cursor: pointer;
+  }
+  :focus-visible {
+    outline: 3px solid var(--color-task);
+    outline-offset: 2px;
+  }
+  h1,
+  h2 {
+    text-wrap: balance;
+  }
+}
+
+.widget {
+  background: var(--color-sheet);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-box);
+  box-shadow: 0 2px 5px rgb(26 34 51 / 0.14);
+}
+
+/* 고른 타일은 캡차처럼 안쪽으로 줄어들고 체크가 붙는다. */
+.tile-face {
+  transition: transform 0.16s ease-out;
+}
+.tile-picked .tile-face,
+.vote-row:hover .tile-face,
+.vote-row:focus-visible .tile-face {
+  transform: scale(0.8);
+}
+.vote-row .tile-check {
+  opacity: 0;
+}
+.vote-row:hover .tile-check,
+.vote-row:focus-visible .tile-check {
+  opacity: 1;
+}
+
+/* 기계는 눈을 깜빡이지 않는다. 깜빡이는 하나가 인간이다. */
+@keyframes eye-blink {
+  0%,
+  92%,
+  97%,
+  100% {
+    transform: scaleY(1);
+  }
+  94.5% {
+    transform: scaleY(0.08);
+  }
+}
+.eye-blink {
+  transform-origin: 18px 15px;
+  animation: eye-blink 4.2s linear infinite;
 }
 
 @keyframes rise {
   from {
     opacity: 0;
-    transform: translateY(8px);
+    transform: translateY(6px);
   }
 }
 .rise {
-  animation: rise 0.35s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  animation: rise 0.25s ease-out both;
 }
 
-@keyframes blink {
+@keyframes wait {
   50% {
     opacity: 0.2;
   }
 }
 .dots span {
-  animation: blink 1.2s infinite;
+  display: inline-block;
+  width: 5px;
+  height: 5px;
+  margin-right: 3px;
+  border-radius: 50%;
+  background: currentColor;
+  vertical-align: middle;
+  animation: wait 1.2s infinite;
 }
 .dots span:nth-child(2) {
   animation-delay: 0.2s;
@@ -52,39 +113,14 @@ body {
   animation-delay: 0.4s;
 }
 
-@keyframes glitch {
-  0%,
-  100% {
-    transform: translate(0);
-    text-shadow: none;
-  }
-  20% {
-    transform: translate(-2px, 1px);
-    text-shadow: 2px 0 var(--color-machine), -2px 0 var(--color-human);
-  }
-  40% {
-    transform: translate(2px, -1px);
-    text-shadow: -2px 0 var(--color-machine), 2px 0 var(--color-human);
-  }
-  60% {
-    transform: translate(-1px, 0);
-  }
-}
-.glitch {
-  animation: glitch 0.6s steps(2) 3;
-}
-
 @keyframes pop {
   0% {
-    transform: scale(0.6);
+    transform: scale(0.5);
     opacity: 0;
-  }
-  70% {
-    transform: scale(1.08);
   }
 }
 .pop {
-  animation: pop 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  animation: pop 0.2s ease-out both;
 }
 
 @keyframes shake {
@@ -106,10 +142,13 @@ body {
 
 @media (prefers-reduced-motion: reduce) {
   .rise,
-  .glitch,
   .pop,
   .shake,
+  .eye-blink,
   .dots span {
     animation: none;
+  }
+  .tile-face {
+    transition: none;
   }
 }

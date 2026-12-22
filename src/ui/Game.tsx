@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { alive, ANSWER_SECONDS, DEFENSE_SECONDS, currentQuestion, outcome, ROUNDS, type Answer, type Game as GameT, type PlayerId } from '../game/engine';
+import { alive, ANSWER_SECONDS, DEFENSE_SECONDS, currentQuestion, outcome, ROUNDS, type Accusation, type Answer, type Game as GameT, type PlayerId } from '../game/engine';
 import { analyze } from '../game/humanness';
 import { CAUGHT, FAREWELL } from '../game/lines';
 import { STRINGS, type Strings } from '../i18n';
 import { canUseLlm, continueGame, enableLlm, quit, setDraft, submitAnswer, submitDefense, useApp, vote, type AppState } from '../session';
-import { Avatar, Dots, MeterBar, SignalChips, meterColor } from './common';
+import { Avatar, CheckBadge, Dots, Face, MeterBar, SignalChips, meterColor } from './common';
 import { Over } from './Over';
 
 export function Game() {
@@ -19,20 +19,21 @@ export function Game() {
   const question = phase.kind === 'result' ? g.rounds[roundIdx].question : currentQuestion(g);
 
   return (
-    <div className="bg-grid min-h-dvh">
+    <div className="min-h-dvh">
       <div className="mx-auto flex min-h-dvh max-w-2xl flex-col px-4">
-        <Header app={app} t={t} round={roundIdx} />
+        <Header app={app} t={t} />
 
-        <section key={question.id} className="rise mt-4 rounded-2xl border border-line bg-panel p-5">
-          <div className="font-mono text-xs text-mute">
-            Q{roundIdx + 1} · {t.round} {roundIdx + 1} {t.of} {ROUNDS}
-          </div>
-          <h2 className="mt-2 text-2xl font-bold leading-snug sm:text-3xl">{question.text[app.lang]}</h2>
-          {roundIdx > 0 && phase.kind === 'answering' && <p className="mt-3 font-mono text-xs text-warn">⚠ {t.learning}</p>}
-        </section>
-
-        <div className={`flex-1 py-4 ${phase.kind === 'voting' ? 'pb-28' : ''}`}>
-          {phase.kind === 'answering' ? <Roster app={app} t={t} /> : <Answers app={app} t={t} />}
+        <div className={`flex-1 pb-6 ${phase.kind === 'voting' ? 'pb-28' : ''}`}>
+          <section key={question.id} className="widget rise p-2">
+            <div className="bg-task px-5 pb-5 pt-4 text-white">
+              <div className="tabular-nums">
+                {t.round} {roundIdx + 1} {t.of} {ROUNDS}
+              </div>
+              <h2 className="mt-0.5 text-2xl font-bold leading-snug sm:text-[1.75rem]">{question.text[app.lang]}</h2>
+              {roundIdx > 0 && phase.kind === 'answering' && <p className="mt-2 text-sm">{t.learning}</p>}
+            </div>
+            {phase.kind === 'answering' ? <Roster app={app} t={t} /> : <Answers app={app} t={t} />}
+          </section>
           {phase.kind !== 'answering' && phase.kind !== 'revealing' && <Accusations app={app} t={t} />}
         </div>
 
@@ -63,13 +64,13 @@ export function Game() {
           />
         )}
         {phase.kind === 'revealing' && phase.shown === 0 && (
-          <div className="sticky bottom-0 py-4 text-center font-mono text-sm text-mute">
+          <div className="sticky bottom-0 bg-page py-4 text-center text-mute">
             {t.waitingOthers} <Dots />
           </div>
         )}
         {phase.kind === 'voting' && (
-          <div className="sticky bottom-0 border-t border-line bg-ink/90 py-4 text-center backdrop-blur">
-            <div className="font-semibold">{t.votePrompt}</div>
+          <div className="sticky bottom-0 -mx-4 border-t border-line bg-sheet px-4 py-4 text-center">
+            <div className="text-lg font-semibold">{t.votePrompt}</div>
             <div className="text-sm text-mute">{t.voteHint}</div>
           </div>
         )}
@@ -79,38 +80,33 @@ export function Game() {
   );
 }
 
-function Header({ app, t, round }: { app: AppState; t: Strings; round: number }) {
+function Header({ app, t }: { app: AppState; t: Strings }) {
   const g = app.game!;
   const me = g.players[g.humanId];
   const m = app.model;
   return (
-    <header className="sticky top-0 z-10 -mx-4 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-line bg-ink/85 px-4 py-3 backdrop-blur">
+    <header className="sticky top-0 z-10 -mx-4 flex items-center justify-between gap-3 bg-page px-4 py-3">
       <div className="flex items-center gap-2.5">
-        <Avatar p={me} size={30} />
+        <Avatar p={me} size={34} />
         <div className="leading-tight">
           <div className="text-xs text-mute">{t.youAre}</div>
-          <div className="font-mono font-bold">{me.name}</div>
+          <div className="font-bold">{me.name}</div>
         </div>
       </div>
-      <div className="hidden items-center gap-1.5 sm:flex">
-        {Array.from({ length: ROUNDS }, (_, i) => (
-          <span key={i} className={`h-1.5 w-6 rounded-full ${i < round ? 'bg-machine' : i === round ? 'bg-white' : 'bg-line'}`} />
-        ))}
-      </div>
-      <div className="flex items-center gap-3 font-mono text-xs">
+      <div className="flex items-center gap-1 text-right text-sm">
         {m.state === 'off' && canUseLlm() && (
-          <button className="rounded-md border border-line px-2 py-1 text-mute hover:border-machine hover:text-machine" onClick={enableLlm}>
+          <button className="px-2 py-2 text-task underline underline-offset-4 hover:text-task-deep" onClick={enableLlm}>
             {t.brainOffer}
           </button>
         )}
-        {m.state === 'loading' && <span className="text-mute">{t.brainLoading(Math.round(m.progress * 100))}</span>}
-        {m.state === 'ready' && <span className="text-machine">● {t.brainReady}</span>}
+        {m.state === 'loading' && <span className="px-2 tabular-nums text-mute">{t.brainLoading(Math.round(m.progress * 100))}</span>}
+        {m.state === 'ready' && <span className="px-2 font-semibold text-machine">{t.brainReady}</span>}
         {m.state === 'failed' && (
-          <span className="text-warn" title={m.message}>
+          <span className="px-2 text-warn" title={m.message}>
             {t.brainFailed}
           </span>
         )}
-        <button className="text-mute hover:text-white" onClick={quit}>
+        <button className="shrink-0 px-2 py-2 text-mute hover:text-text" onClick={quit}>
           {t.quit}
         </button>
       </div>
@@ -118,24 +114,22 @@ function Header({ app, t, round }: { app: AppState; t: Strings; round: number })
   );
 }
 
-/** 답변 단계: 누가 아직 입력 중인지 보여준다. */
+/** 답변 단계: 캡차 타일 판. 답을 낸 참가자의 타일은 줄어들고 체크가 붙는다. */
 function Roster({ app, t }: { app: AppState; t: Strings }) {
   const g = app.game!;
   return (
-    <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+    <div className="mt-2 grid grid-cols-3 gap-x-1 gap-y-2">
       {alive(g).map((p) => {
-        const done = p.isHuman ? false : app.aiDone.includes(p.id);
+        const done = !p.isHuman && app.aiDone.includes(p.id);
         return (
-          <div key={p.id} className="flex items-center gap-2.5 rounded-xl border border-line bg-panel/70 px-3 py-2.5">
-            <Avatar p={p} size={28} />
-            <div className="min-w-0 leading-tight">
-              <div className="font-mono text-sm font-semibold">
-                {p.name}
-                {p.isHuman && <span className="ml-1 text-mute">({t.you})</span>}
-              </div>
-              <div className={`text-xs ${done ? 'text-machine' : 'text-mute'}`}>
-                {p.isHuman ? '…' : done ? `✓ ${t.answered}` : <Dots />}
-              </div>
+          <div key={p.id} className={`min-w-0 ${done ? 'tile-picked' : ''}`}>
+            <div className="relative bg-page">
+              <Face id={p.id} className="tile-face max-h-[17dvh] w-full" />
+              {done && <CheckBadge className="pop" />}
+            </div>
+            <div className="flex flex-wrap items-baseline justify-between gap-x-2 px-1 pt-1 text-sm">
+              <span className="font-semibold">{p.name}</span>
+              <span className={done ? 'text-task' : 'text-mute'}>{p.isHuman ? t.you : done ? t.answered : <Dots />}</span>
             </div>
           </div>
         );
@@ -178,19 +172,23 @@ function InputBox({
   useEffect(() => ref.current?.focus(), []);
 
   return (
-    <div className="sticky bottom-0 -mx-4 border-t border-line bg-ink/90 px-4 pb-4 pt-3 backdrop-blur">
-      {title && <div className="shake mb-2 font-semibold text-human">⚖ {title}</div>}
-      <div className="mb-2 h-1 overflow-hidden rounded-full bg-line">
-        <div className="h-full" style={{ width: `${frac * 100}%`, background: frac < 0.3 ? 'var(--color-human)' : 'var(--color-mute)' }} />
+    <div className="sticky bottom-0 -mx-4 border-t border-line bg-sheet px-4 pb-4 sm:mx-0 sm:border-x">
+      <div className="-mx-4 h-1.5 bg-page">
+        <div className="h-full" style={{ width: `${frac * 100}%`, background: frac < 0.3 ? 'var(--color-human)' : 'var(--color-task)' }} />
       </div>
-      <div className="mb-2 flex items-center justify-between gap-3">
-        <span className="font-mono text-xs text-mute">{t.humanMeter}</span>
-        <span className="font-mono text-sm font-bold tabular-nums" style={{ color: live ? meterColor(live.score) : undefined }}>
-          {live ? `${live.score}%` : '--'}
+      {title && <div className="shake mt-3 text-lg font-semibold leading-snug text-human">{title}</div>}
+      <div className="mb-1.5 mt-3 flex items-baseline gap-2 tabular-nums">
+        <span className="text-sm font-semibold">{t.humanMeter}</span>
+        <span className="font-bold" style={{ color: live ? meterColor(live.score) : 'var(--color-mute)' }}>
+          {live ? `${live.score}%` : '0%'}
+        </span>
+        <span className={`ml-auto text-sm ${frac < 0.3 ? 'font-semibold text-human' : 'text-mute'}`}>
+          {Math.ceil(left / 1000)}
+          {t.seconds}
         </span>
       </div>
-      <MeterBar score={live?.score ?? 0} />
-      <div className="mt-2 min-h-6">{live ? <SignalChips h={live} t={t} /> : <span className="text-xs text-mute">{t.meterIdle}</span>}</div>
+      <MeterBar score={live?.score ?? 0} height={10} zones />
+      <div className="mt-1.5 min-h-5">{live ? <SignalChips h={live} t={t} /> : <span className="text-[13px] text-mute">{t.meterIdle}</span>}</div>
       <div className="mt-2 flex gap-2">
         <textarea
           ref={ref}
@@ -206,17 +204,17 @@ function InputBox({
               if (canSend) onSubmit();
             }
           }}
-          className="flex-1 resize-none rounded-xl border border-line bg-panel px-4 py-3 outline-none transition focus:border-machine/60"
+          aria-label={placeholder}
+          className="min-w-0 flex-1 resize-none rounded-box border border-mute bg-sheet px-3 py-2.5 placeholder:text-mute focus:border-task focus:outline-2 focus:outline-offset-0 focus:outline-task"
         />
         <button
           onClick={onSubmit}
           disabled={!canSend}
-          className="rounded-xl bg-machine px-5 font-bold text-ink transition hover:brightness-110 disabled:opacity-30"
+          className="rounded-box bg-task px-6 font-semibold text-white hover:bg-task-deep disabled:bg-line disabled:text-mute"
         >
           {send}
         </button>
       </div>
-      <div className="mt-1 text-right font-mono text-xs tabular-nums text-mute">{(left / 1000).toFixed(1)}{t.seconds}</div>
     </div>
   );
 }
@@ -233,7 +231,7 @@ function Answers({ app, t }: { app: AppState; t: Strings }) {
   const follow = useFollow(phase.kind === 'revealing' ? shown : 0);
 
   return (
-    <div ref={follow} className="space-y-2 [&>*]:scroll-mb-32">
+    <div ref={follow} className="mt-2 divide-y divide-line [&>*]:scroll-mb-32">
       {app.answers.slice(0, shown).map((a) => (
         <AnswerCard
           key={a.playerId}
@@ -255,38 +253,35 @@ function AnswerCard(p: { a: Answer; g: GameT; t: Strings; accused: number; onVot
   const mine = player.isHuman;
   const body = (
     <>
-      <div className="flex items-center gap-2.5">
-        <Avatar p={player} size={30} />
-        <div className="flex-1 leading-tight">
-          <span className="font-mono text-sm font-bold">{player.name}</span>
-          {mine && <span className="ml-1 text-xs text-mute">({t.you})</span>}
-        </div>
-        {p.accused > 0 && (
-          <span className="pop rounded-md bg-human/15 px-2 py-0.5 font-mono text-xs font-bold text-human">
-            ⚠ {p.accused}
+      <span className="relative block size-14 shrink-0 self-start bg-page sm:size-16">
+        <Face id={player.id} className="tile-face" />
+        {(p.onVote || p.myVote) && <CheckBadge tone="human" />}
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="flex items-baseline gap-2">
+          <span className="font-bold">{player.name}</span>
+          {mine && <span className="text-sm text-mute">{t.you}</span>}
+          {p.accused > 0 && <span className="pop text-sm font-semibold text-human">{t.accusedBy(p.accused)}</span>}
+          <span className="ml-auto font-bold tabular-nums" style={{ color: meterColor(a.humanness.score) }}>
+            {a.humanness.score}%
           </span>
-        )}
-        <span className="font-mono text-sm font-bold tabular-nums" style={{ color: meterColor(a.humanness.score) }}>
-          {a.humanness.score}%
         </span>
-      </div>
-      <p className={`mt-2 leading-relaxed ${a.text ? '' : 'italic text-mute'}`}>{a.text || `(${t.timeUp})`}</p>
-      {p.onVote && <div className="mt-2 font-mono text-xs text-human">→ {t.voteThis}</div>}
-      <div className="mt-2.5">
-        <MeterBar score={a.humanness.score} height={4} />
-      </div>
+        <span className={`mt-0.5 block leading-relaxed ${a.text ? '' : 'text-mute'}`}>{a.text || t.timeUp}</span>
+        <span className="mt-2 block">
+          <MeterBar score={a.humanness.score} height={4} />
+        </span>
+        {p.onVote && <span className="mt-1.5 block text-sm font-semibold text-human">{t.voteThis}</span>}
+      </span>
     </>
   );
-  const cls = `rise block w-full rounded-xl border p-4 text-left transition ${
-    mine ? 'border-machine/30 bg-machine/[0.04]' : 'border-line bg-panel'
-  }`;
+  const cls = `rise flex w-full gap-3 px-2 py-3 text-left ${mine ? 'bg-[#eaf0ff]' : ''}`;
   if (p.onVote)
     return (
-      <button onClick={p.onVote} className={`${cls} cursor-pointer hover:border-human hover:bg-human/5`}>
+      <button onClick={p.onVote} className={`${cls} vote-row hover:bg-human/5`}>
         {body}
       </button>
     );
-  return <div className={`${cls} ${p.myVote ? 'border-human' : ''}`}>{body}</div>;
+  return <div className={`${cls} ${p.myVote ? 'tile-picked' : ''}`}>{body}</div>;
 }
 
 /** 새로 공개된 항목이 화면 밖이면 그쪽으로 부드럽게 스크롤한다. */
@@ -308,87 +303,84 @@ function Accusations({ app, t }: { app: AppState; t: Strings }) {
   if (!shown && judging === undefined) return null;
   return (
     <section className="mt-6">
-      <h3 className="mb-2 font-mono text-xs tracking-widest text-mute">// {t.analysis.toUpperCase()}</h3>
+      <h3 className="mb-2 font-semibold">{t.analysis}</h3>
       <div ref={follow} className="space-y-2 [&>*]:scroll-mb-32">
         {app.accusations.slice(0, shown).map((a) => (
-          <div key={a.accuser} className="rise flex gap-2.5 rounded-xl border border-line bg-panel/70 p-3">
-            <Avatar p={g.players[a.accuser]} size={26} />
-            <div className="min-w-0 text-sm leading-relaxed">
-              <span className="font-mono font-bold">{g.players[a.accuser].name}</span>
-              <span className="mx-1.5 font-mono text-human">→ {g.players[a.target].name}</span>
-              <span className="text-[#c8ccd8]">{a.line}</span>
-              {a.byLlm && (
-                <span className="ml-1.5 rounded border border-machine/40 px-1 align-middle font-mono text-[10px] text-machine">{t.llmBadge}</span>
-              )}
-            </div>
-          </div>
+          <Remark key={a.accuser} g={g} t={t} who={a.accuser} target={a.target} line={a.line} byLlm={a.byLlm} />
         ))}
-        {app.aiDefense && <AiDefense app={app} t={t} />}
+        {app.aiDefense && <Remark g={g} t={t} who={app.aiDefense.speaker} note={t.defendsSelf} line={app.aiDefense.line} byLlm={app.aiDefense.byLlm} strong />}
         {app.aiDefense && <AiReconsider app={app} t={t} />}
-        {phase.kind === 'aiDefense' && phase.line === null && (
-          <div className="flex items-center gap-2.5 px-3 py-2 font-mono text-xs text-mute">
-            <Avatar p={g.players[phase.speaker]} size={20} />
-            {g.players[phase.speaker].name} {t.aiDefenseWriting} <Dots />
-          </div>
-        )}
+        {phase.kind === 'aiDefense' && phase.line === null && <Pending g={g} who={phase.speaker} text={t.aiDefenseWriting} />}
         {app.defense !== null && <Defense app={app} t={t} />}
-        {judging !== undefined && (
-          <div className="flex items-center gap-2.5 px-3 py-2 font-mono text-xs text-mute">
-            <Avatar p={g.players[judging]} size={20} />
-            {g.players[judging].name} {t.judging} <Dots />
-          </div>
-        )}
+        {judging !== undefined && <Pending g={g} who={judging} text={t.judging} />}
       </div>
     </section>
   );
 }
 
-/** 고발당한 AI의 변론. 사람 변론 카드보다 먼저, 고발 아래에 보인다. */
-function AiDefense({ app, t }: { app: AppState; t: Strings }) {
-  const g = app.game!;
-  const d = app.aiDefense!;
-  const p = g.players[d.speaker];
+/** 참가자의 발언 한 줄. 누구를 지목했는지는 상대 얼굴과 이름으로 보여준다. */
+function Remark(p: { g: GameT; t: Strings; who: PlayerId; target?: PlayerId; note?: string; line: string; byLlm?: boolean; strong?: boolean }) {
+  const { g, t } = p;
   return (
-    <div className="rise flex gap-2.5 rounded-xl border border-machine/40 bg-machine/[0.04] p-3">
-      <Avatar p={p} size={26} />
-      <div className="min-w-0 text-sm leading-relaxed">
-        <div className="font-mono text-xs text-machine">
-          ⚖ {t.aiDefenseTitle(p.name)}
-          {d.byLlm && (
-            <span className="ml-1.5 rounded border border-machine/40 px-1 align-middle font-mono text-[10px] text-machine">{t.llmBadge}</span>
+    <div className={`rise flex gap-3 rounded-box border bg-sheet p-3 ${p.strong ? 'border-task' : 'border-line'}`}>
+      <Avatar p={g.players[p.who]} size={34} />
+      <div className="min-w-0 flex-1">
+        <div className="flex flex-wrap items-center gap-x-2 text-sm">
+          <span className="font-bold">{g.players[p.who].name}</span>
+          {p.note && <span className="font-semibold text-task">{p.note}</span>}
+          {p.target !== undefined && (
+            <span className={`flex items-center gap-1.5 font-semibold ${p.target === g.humanId ? 'text-human' : 'text-mute'}`}>
+              <svg viewBox="0 0 16 10" className="w-4" fill="none" stroke="currentColor" strokeWidth="2" role="img" aria-label={t.accuses}>
+                <path d="M0 5h14M10 1l4 4-4 4" />
+              </svg>
+              <Avatar p={g.players[p.target]} size={18} />
+              {g.players[p.target].name}
+            </span>
           )}
+          {p.byLlm && <span className="ml-auto text-xs text-mute">{t.llmBadge}</span>}
         </div>
-        <span className="text-[#c8ccd8]">{d.line}</span>
+        <p className="mt-0.5 leading-relaxed">{p.line}</p>
       </div>
     </div>
   );
 }
 
-/** AI 변론을 듣고 고발을 바꾼 AI들. 사람 재심 목록과 같은 모양이고, 생각 중이면 표시한다. */
+function Pending({ g, who, text }: { g: GameT; who: PlayerId; text: string }) {
+  return (
+    <div className="flex items-center gap-2.5 px-3 py-2 text-sm text-mute">
+      <Avatar p={g.players[who]} size={22} />
+      <span>
+        {g.players[who].name} {text} <Dots />
+      </span>
+    </div>
+  );
+}
+
+/** 변론을 듣고 지목을 바꾼 AI들. AI 변론과 사람 변론이 같은 목록을 쓴다. */
+function Reconsider({ g, t, changed, pending }: { g: GameT; t: Strings; changed: Accusation[]; pending: boolean }) {
+  return (
+    <>
+      <h3 className="pt-3 font-semibold">{t.reconsider}</h3>
+      {changed.map((a) => (
+        <Remark key={a.accuser} g={g} t={t} who={a.accuser} target={a.target} line={a.line} />
+      ))}
+      {pending && (
+        <div className="px-3 py-2 text-sm text-mute">
+          {t.thinking} <Dots />
+        </div>
+      )}
+      {!pending && changed.length === 0 && <div className="text-sm text-mute">{t.noChange}</div>}
+    </>
+  );
+}
+
 function AiReconsider({ app, t }: { app: AppState; t: Strings }) {
-  const g = app.game!;
   const phase = app.phase!;
   const pending = phase.kind === 'aiDefense' || phase.kind === 'aiReconsidering';
   const shown = phase.kind === 'aiReconsidering' ? phase.shown : app.aiReactions.length;
   return (
-    <div className="rise space-y-2 pt-3">
-      <h3 className="font-mono text-xs tracking-widest text-mute">// {t.reconsider.toUpperCase()}</h3>
-      {app.aiReactions.slice(0, shown).map((a) => (
-        <div key={`a${a.accuser}`} className="rise flex gap-2.5 rounded-xl border border-warn/40 bg-panel/70 p-3">
-          <Avatar p={g.players[a.accuser]} size={26} />
-          <div className="min-w-0 text-sm leading-relaxed">
-            <span className="font-mono font-bold">{g.players[a.accuser].name}</span>
-            <span className={`mx-1.5 font-mono ${a.target === g.humanId ? 'text-human' : 'text-machine'}`}>→ {g.players[a.target].name}</span>
-            <span className="text-[#c8ccd8]">{a.line}</span>
-          </div>
-        </div>
-      ))}
-      {pending && (
-        <div className="px-3 py-2 font-mono text-xs text-mute">
-          {t.thinking} <Dots />
-        </div>
-      )}
-      {!pending && app.aiReactions.length === 0 && <div className="px-3 py-2 font-mono text-xs text-mute">{t.noChange}</div>}
+    <div className="space-y-2">
+      <Reconsider g={app.game!} t={t} changed={app.aiReactions.slice(0, shown)} pending={pending} />
     </div>
   );
 }
@@ -396,35 +388,12 @@ function AiReconsider({ app, t }: { app: AppState; t: Strings }) {
 function Defense({ app, t }: { app: AppState; t: Strings }) {
   const g = app.game!;
   const phase = app.phase!;
-  const shown = phase.kind === 'reconsidering' ? phase.shown : app.reactions.length;
-  const done = phase.kind !== 'reconsidering';
+  const pending = phase.kind === 'reconsidering';
+  const shown = pending ? phase.shown : app.reactions.length;
   return (
-    <div className="rise space-y-2 pt-3">
-      <div className="flex gap-2.5 rounded-xl border border-human/50 bg-human/10 p-3">
-        <Avatar p={g.players[g.humanId]} size={26} />
-        <div className="min-w-0 text-sm leading-relaxed">
-          <span className="font-mono font-bold">{g.players[g.humanId].name}</span>
-          <span className="mx-1.5 font-mono text-human">⚖ {t.myDefense}</span>
-          <span>{app.defense || '…'}</span>
-        </div>
-      </div>
-      <h3 className="pt-2 font-mono text-xs tracking-widest text-mute">// {t.reconsider.toUpperCase()}</h3>
-      {app.reactions.slice(0, shown).map((a) => (
-        <div key={`r${a.accuser}`} className="rise flex gap-2.5 rounded-xl border border-warn/40 bg-panel/70 p-3">
-          <Avatar p={g.players[a.accuser]} size={26} />
-          <div className="min-w-0 text-sm leading-relaxed">
-            <span className="font-mono font-bold">{g.players[a.accuser].name}</span>
-            <span className={`mx-1.5 font-mono ${a.target === g.humanId ? 'text-human' : 'text-machine'}`}>→ {g.players[a.target].name}</span>
-            <span className="text-[#c8ccd8]">{a.line}</span>
-          </div>
-        </div>
-      ))}
-      {!done && shown < app.reactions.length + 1 && (
-        <div className="px-3 py-2 font-mono text-xs text-mute">
-          {t.thinking} <Dots />
-        </div>
-      )}
-      {done && app.reactions.length === 0 && <div className="px-3 py-2 font-mono text-xs text-mute">{t.noChange}</div>}
+    <div className="space-y-2 pt-3">
+      <Remark g={g} t={t} who={g.humanId} note={t.myDefense} line={app.defense || '…'} strong />
+      <Reconsider g={g} t={t} changed={app.reactions.slice(0, shown)} pending={pending} />
     </div>
   );
 }
@@ -441,46 +410,48 @@ function RoundResult({ app, t }: { app: AppState; t: Strings }) {
   const final = outcome(g) !== 'playing';
 
   return (
-    <div className="fixed inset-0 z-20 grid place-items-center bg-ink/80 p-4 backdrop-blur-sm">
-      <div className={`rise w-full max-w-md rounded-2xl border bg-panel p-6 ${caught ? 'shake border-human/60' : 'border-line'}`}>
-        <div className="space-y-1.5">
-          {round.tally.map((x) => (
-            <div key={x.target} className="flex items-center gap-2 font-mono text-sm">
-              <Avatar p={g.players[x.target]} size={20} />
-              <span className="w-20 font-bold">{g.players[x.target].name}</span>
-              <span className="flex gap-1">
-                {Array.from({ length: x.count }, (_, i) => (
-                  <span key={i} className="pop size-2.5 rounded-sm bg-human" style={{ animationDelay: `${i * 90}ms` }} />
-                ))}
-              </span>
-              <span className="text-mute">
-                {x.count} {t.votes}
-              </span>
-            </div>
-          ))}
-        </div>
-
-        <div className="mt-6 text-center">
-          <div className="mx-auto w-fit">
-            <Avatar p={out} size={56} />
+    <div className="fixed inset-0 z-20 grid place-items-center overflow-y-auto bg-text/60 p-4" role="dialog" aria-modal="true">
+      <div className={`widget rise w-full max-w-md p-2 ${caught ? 'shake' : ''}`}>
+        <div className={`flex items-center gap-4 p-4 text-white ${caught ? 'bg-human' : 'bg-task'}`}>
+          <span className="block size-20 shrink-0">
+            <Face id={out.id} blink={caught} />
+          </span>
+          <div className="min-w-0">
+            {caught ? (
+              <>
+                <div>{out.name}</div>
+                <div className="text-3xl font-bold leading-tight">{t.humanDetected}</div>
+              </>
+            ) : (
+              <>
+                <div className="text-3xl font-bold leading-tight">{out.name}</div>
+                <div>{t.wasAi}</div>
+              </>
+            )}
           </div>
-          {caught ? (
-            <div className="glitch mt-3 font-mono text-3xl font-black tracking-wider text-human">{t.humanDetected}</div>
-          ) : (
-            <div className="mt-3 text-xl font-bold">
-              <span className="font-mono">{out.name}</span> <span className="text-machine">{t.wasAi}</span>
-            </div>
-          )}
-          <p className="mt-2 text-sm italic text-mute">“{quote}”</p>
         </div>
-
-        <button
-          autoFocus
-          onClick={continueGame}
-          className={`mt-6 w-full rounded-xl py-3 font-bold transition hover:brightness-110 ${caught ? 'bg-human text-white' : 'bg-machine text-ink'}`}
-        >
-          {final ? '→' : t.next}
-        </button>
+        <div className="px-3 pb-2 pt-4">
+          <p className="leading-relaxed">“{quote}”</p>
+          <div className="mt-4 space-y-2 border-t border-line pt-4">
+            {round.tally.map((x) => (
+              <div key={x.target} className="flex items-center gap-2.5 text-sm">
+                <Avatar p={g.players[x.target]} size={24} />
+                <span className="w-18 font-semibold">{g.players[x.target].name}</span>
+                <span className="flex gap-1">
+                  {Array.from({ length: x.count }, (_, i) => (
+                    <span key={i} className={`pop size-3.5 ${x.target === out.id ? 'bg-human' : 'bg-mute'}`} style={{ animationDelay: `${i * 90}ms` }} />
+                  ))}
+                </span>
+                <span className="ml-auto tabular-nums text-mute">
+                  {x.count} {t.votes}
+                </span>
+              </div>
+            ))}
+          </div>
+          <button autoFocus onClick={continueGame} className="mt-5 w-full rounded-box bg-task py-3 text-lg font-semibold text-white hover:bg-task-deep">
+            {final ? t.seeResult : t.next}
+          </button>
+        </div>
       </div>
     </div>
   );

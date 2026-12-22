@@ -16,5 +16,7 @@ export default defineConfig({
     },
   ],
   worker: { format: 'es' },
+  // 작은 글꼴 조각이 CSS 안에 박히면 안 쓰는 글자까지 모두 받게 된다.
+  build: { assetsInlineLimit: (file) => (file.endsWith('.woff2') || file.endsWith('.woff') ? false : undefined) },
   test: { environment: 'node' },
 });
