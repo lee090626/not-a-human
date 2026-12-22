@@ -22,6 +22,9 @@ async function playRound(answer: string) {
   const g = getState().game!;
   const target = getState().accusations.find((a) => a.target !== g.humanId)?.target ?? g.players.find((p) => p.alive && !p.isHuman)!.id;
   fireEvent.click(screen.getAllByText(g.players[target].name).map((el) => el.closest('button')).find(Boolean)!);
+  // 고르기만 해서는 투표되지 않고, 버튼으로 확정해야 한다
+  expect(getState().phase?.kind).toBe('voting');
+  fireEvent.click(screen.getByRole('button', { name: `Vote out ${g.players[target].name}` }));
   expect(getState().phase?.kind).toBe('result');
   await advance(100);
   fireEvent.click(screen.getByRole('button', { name: /Continue|See result/ }));

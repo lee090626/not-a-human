@@ -23,9 +23,9 @@ export function Avatar({ p, size = 36 }: { p: Player; size?: number }) {
   );
 }
 
-export function CheckBadge({ className = '', tone = 'task' }: { className?: string; tone?: 'task' | 'human' }) {
+export function CheckBadge({ className = '' }: { className?: string }) {
   return (
-    <span className={`tile-check absolute left-0 top-0 grid size-6 place-items-center rounded-full text-white ${tone === 'human' ? 'bg-human' : 'bg-task'} ${className}`}>
+    <span className={`absolute left-0 top-0 grid size-6 place-items-center rounded-full bg-task text-white ${className}`}>
       <Check className="size-4" />
     </span>
   );

@@ -12,6 +12,16 @@ export function Game() {
   const t = STRINGS[app.lang];
   const g = app.game!;
   const phase = app.phase!;
+  const [choice, setChoice] = useState<PlayerId | null>(null);
+  const board = useRef<HTMLElement>(null);
+  const voting = phase.kind === 'voting';
+  // 지목과 변론을 따라 내려온 화면을, 투표할 답변이 보이게 다시 올린다.
+  useEffect(() => {
+    if (!voting) return;
+    setChoice(null);
+    const calm = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    board.current?.scrollIntoView?.({ behavior: calm ? 'auto' : 'smooth', block: 'start' });
+  }, [voting]);
   if (phase.kind === 'over') return <Over app={app} />;
 
   // 결과 단계에서는 이미 이번 라운드가 기록돼 있으므로 질문은 마지막 라운드 것을 쓴다.
@@ -23,8 +33,8 @@ export function Game() {
       <div className="mx-auto flex min-h-dvh max-w-2xl flex-col px-4">
         <Header app={app} t={t} />
 
-        <div className={`flex-1 pb-6 ${phase.kind === 'voting' ? 'pb-28' : ''}`}>
-          <section key={question.id} className="widget rise p-2">
+        <div className="flex-1 pb-6">
+          <section key={question.id} ref={board} className="widget rise scroll-mt-16 p-2">
             <div className="bg-task px-5 pb-5 pt-4 text-white">
               <div className="tabular-nums">
                 {t.round} {roundIdx + 1} {t.of} {ROUNDS}
@@ -32,7 +42,7 @@ export function Game() {
               <h2 className="mt-0.5 text-2xl font-bold leading-snug sm:text-[1.75rem]">{question.text[app.lang]}</h2>
               {roundIdx > 0 && phase.kind === 'answering' && <p className="mt-2 text-sm">{t.learning}</p>}
             </div>
-            {phase.kind === 'answering' ? <Roster app={app} t={t} /> : <Answers app={app} t={t} />}
+            {phase.kind === 'answering' ? <Roster app={app} t={t} /> : <Answers app={app} t={t} choice={choice} onChoose={setChoice} />}
           </section>
           {phase.kind !== 'answering' && phase.kind !== 'revealing' && <Accusations app={app} t={t} />}
         </div>
@@ -69,9 +79,18 @@ export function Game() {
           </div>
         )}
         {phase.kind === 'voting' && (
-          <div className="sticky bottom-0 -mx-4 border-t border-line bg-sheet px-4 py-4 text-center">
-            <div className="text-lg font-semibold">{t.votePrompt}</div>
-            <div className="text-sm text-mute">{t.voteHint}</div>
+          <div className="sticky bottom-0 -mx-4 flex items-center gap-4 border-t border-line bg-sheet p-4 sm:mx-0 sm:border-x">
+            <div className="min-w-0 flex-1">
+              <div className="font-semibold">{t.votePrompt}</div>
+              <div className="text-sm text-mute">{t.voteHint}</div>
+            </div>
+            <button
+              onClick={() => choice !== null && vote(choice)}
+              disabled={choice === null}
+              className="min-w-28 shrink-0 self-stretch rounded-box bg-task px-4 py-3 font-semibold text-white hover:bg-task-deep disabled:bg-line disabled:text-mute"
+            >
+              {choice === null ? t.vote : t.voteOut(g.players[choice].name)}
+            </button>
           </div>
         )}
       </div>
@@ -219,7 +238,7 @@ function InputBox({
   );
 }
 
-function Answers({ app, t }: { app: AppState; t: Strings }) {
+function Answers({ app, t, choice, onChoose }: { app: AppState; t: Strings; choice: PlayerId | null; onChoose: (id: PlayerId) => void }) {
   const g = app.game!;
   const phase = app.phase!;
   const shown = phase.kind === 'revealing' ? phase.shown : app.answers.length;
@@ -239,15 +258,15 @@ function Answers({ app, t }: { app: AppState; t: Strings }) {
           g={g}
           t={t}
           accused={phase.kind === 'revealing' ? 0 : accusedCount(a.playerId)}
-          onVote={voting && a.playerId !== g.humanId ? () => vote(a.playerId) : undefined}
-          myVote={app.myVote === a.playerId}
+          onChoose={voting && a.playerId !== g.humanId ? () => onChoose(a.playerId) : undefined}
+          picked={(voting ? choice : app.myVote) === a.playerId}
         />
       ))}
     </div>
   );
 }
 
-function AnswerCard(p: { a: Answer; g: GameT; t: Strings; accused: number; onVote?: () => void; myVote: boolean }) {
+function AnswerCard(p: { a: Answer; g: GameT; t: Strings; accused: number; onChoose?: () => void; picked: boolean }) {
   const { a, g, t } = p;
   const player = g.players[a.playerId];
   const mine = player.isHuman;
@@ -255,7 +274,7 @@ function AnswerCard(p: { a: Answer; g: GameT; t: Strings; accused: number; onVot
     <>
       <span className="relative block size-14 shrink-0 self-start bg-page sm:size-16">
         <Face id={player.id} className="tile-face" />
-        {(p.onVote || p.myVote) && <CheckBadge tone="human" />}
+        {p.picked ? <CheckBadge className="pop -translate-1.5" /> : p.onChoose && <span className="absolute left-0 top-0 size-6 -translate-1.5 rounded-full border-2 border-mute bg-sheet" />}
       </span>
       <span className="min-w-0 flex-1">
         <span className="flex items-baseline gap-2">
@@ -270,18 +289,17 @@ function AnswerCard(p: { a: Answer; g: GameT; t: Strings; accused: number; onVot
         <span className="mt-2 block">
           <MeterBar score={a.humanness.score} height={4} />
         </span>
-        {p.onVote && <span className="mt-1.5 block text-sm font-semibold text-human">{t.voteThis}</span>}
       </span>
     </>
   );
   const cls = `rise flex w-full gap-3 px-2 py-3 text-left ${mine ? 'bg-[#eaf0ff]' : ''}`;
-  if (p.onVote)
+  if (p.onChoose)
     return (
-      <button onClick={p.onVote} className={`${cls} vote-row hover:bg-human/5`}>
+      <button onClick={p.onChoose} aria-pressed={p.picked} className={`${cls} hover:bg-page/50 ${p.picked ? 'tile-picked' : ''}`}>
         {body}
       </button>
     );
-  return <div className={`${cls} ${p.myVote ? 'tile-picked' : ''}`}>{body}</div>;
+  return <div className={`${cls} ${p.picked ? 'tile-picked' : ''}`}>{body}</div>;
 }
 
 /** 새로 공개된 항목이 화면 밖이면 그쪽으로 부드럽게 스크롤한다. */

@@ -51,17 +51,8 @@ body {
 .tile-face {
   transition: transform 0.16s ease-out;
 }
-.tile-picked .tile-face,
-.vote-row:hover .tile-face,
-.vote-row:focus-visible .tile-face {
+.tile-picked .tile-face {
   transform: scale(0.8);
-}
-.vote-row .tile-check {
-  opacity: 0;
-}
-.vote-row:hover .tile-check,
-.vote-row:focus-visible .tile-check {
-  opacity: 1;
 }
 
 /* 기계는 눈을 깜빡이지 않는다. 깜빡이는 하나가 인간이다. */
