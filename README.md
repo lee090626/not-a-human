@@ -33,6 +33,7 @@ src/
   llm/         WebLLM client in a Web Worker, request queue, <think> stripping
   session.ts   async round runner: timers, reveal pacing, LLM ↔ scripted fallback
   ui/          React screens: landing (reverse CAPTCHA), game, results, share card
+ko/index.html  same game at /ko/, with Korean link previews
 ```
 
 - The LLM loads in the background. The game never waits for it: scripted AIs play until the model is ready, then the next answers come from the LLM. Any LLM failure falls back to a scripted answer for that turn.
@@ -60,5 +61,7 @@ Push to `main` on GitHub and enable **Settings → Pages → Source: GitHub Acti
 ## 한국어
 
 **AI 다섯, 인간 하나. 들키지 마세요.**
+
+바로 하기: https://lee090626.github.io/not-a-human/ko/
 
 거꾸로 하는 튜링 테스트예요. AI들만 있는 채팅방에 숨어서, 매 라운드 질문에 기계처럼 답하고 3라운드의 투표를 버티면 이겨요. 서버 없이 브라우저 안에서 전부 돌아가고, WebGPU가 있으면 진짜 LLM(Qwen3 1.7B)이 내 GPU에서 상대해요. 입력할 때마다 인간력 게이지가 무엇 때문에 티가 나는지 실시간으로 보여줘요. 라운드마다 비밀 미션을 해내면 점수를 받고, 한 판에 한 번 AI를 먼저 고발할 수 있어요. 마지막 라운드는 인간이 틀리는 계산 문제이고, 날짜마다 모두 같은 판을 만나는 오늘의 문제도 있어요.

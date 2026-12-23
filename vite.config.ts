@@ -17,6 +17,10 @@ export default defineConfig({
   ],
   worker: { format: 'es' },
   // 작은 글꼴 조각이 CSS 안에 박히면 안 쓰는 글자까지 모두 받게 된다.
-  build: { assetsInlineLimit: (file) => (file.endsWith('.woff2') || file.endsWith('.woff') ? false : undefined) },
+  build: {
+    // ko/는 링크 미리보기가 한국어로 뜨는 같은 게임이다.
+    rolldownOptions: { input: ['index.html', 'ko/index.html'] },
+    assetsInlineLimit: (file) => (file.endsWith('.woff2') || file.endsWith('.woff') ? false : undefined),
+  },
   test: { environment: 'node' },
 });

@@ -3,14 +3,14 @@ import { dailyNumber, loadDaily, today, untilTomorrow } from '../daily';
 import { missionPoints, outcome, summarize } from '../game/engine';
 import { STRINGS, type Strings } from '../i18n';
 import { quit, startGame, type AppState } from '../session';
+import { siteUrl } from '../siteUrl';
 import { Face, MeterBar, SignalChips, meterColor } from './common';
 import { renderShareCard } from './shareCard';
-
-const pageUrl = () => location.href.split(/[?#]/)[0];
 
 export function Over({ app }: { app: AppState }) {
   const t = STRINGS[app.lang];
   const g = app.game!;
+  const url = siteUrl(app.lang);
   const won = outcome(g) === 'survived';
   const s = useMemo(() => summarize(g), [g]);
   const daily = g.daily ? dailyNumber(g.daily) : null;
@@ -20,7 +20,7 @@ export function Over({ app }: { app: AppState }) {
 
   useEffect(() => {
     let revoke = '';
-    renderShareCard(t, s, won, pageUrl(), g.humanId, daily)
+    renderShareCard(t, s, won, url, g.humanId, daily)
       .then((blob) => {
         revoke = URL.createObjectURL(blob);
         setCard({ blob, url: revoke });
@@ -29,9 +29,8 @@ export function Over({ app }: { app: AppState }) {
     return () => {
       if (revoke) URL.revokeObjectURL(revoke);
     };
-  }, [t, s, won, g.humanId, daily]);
+  }, [t, s, won, url, g.humanId, daily]);
 
-  const url = pageUrl();
   // 단톡방에 붙여넣기 좋은 짧은 문구. 버틴 라운드는 초록, 들킨 라운드는 빨강.
   const squares = [0, 1, 2].map((i) => (i < s.roundsSurvived ? '🟩' : i === s.roundsSurvived ? '🟥' : '⬜')).join('');
   const dailyText = `${t.checkbox} #${daily}\n${squares} ${t.points(s.score)}${streak > 1 ? `, ${t.streak(streak)}` : ''}`;

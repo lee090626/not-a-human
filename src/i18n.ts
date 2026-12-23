@@ -5,6 +5,8 @@ export type Lang = 'en' | 'ko';
 export function detectLang(): Lang {
   const saved = typeof localStorage !== 'undefined' ? localStorage.getItem('lang') : null;
   if (saved === 'en' || saved === 'ko') return saved;
+  // /ko/ 주소로 들어오면 브라우저 언어와 상관없이 한국어로 시작한다.
+  if (typeof document !== 'undefined' && document.documentElement.lang === 'ko') return 'ko';
   return typeof navigator !== 'undefined' && navigator.language?.toLowerCase().startsWith('ko') ? 'ko' : 'en';
 }
 
